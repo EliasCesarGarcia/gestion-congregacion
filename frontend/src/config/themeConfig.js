@@ -155,7 +155,7 @@ export const TEMAS = [
     resplandor: false,
     paleta: {
       manana: {
-        navy: "#e65100",
+        navy: "#cf4900", // oscurecido (era #e65100) para llegar a 4,5:1 con texto blanco
         blue: "#ef6c00",
         accent: "#ffa726",
         body: "#fff3e0",
@@ -265,7 +265,7 @@ export const TEMAS = [
         border: "#ffecb3",
       },
       noche: {
-        navy: "#e65100",
+        navy: "#cf4900", // oscurecido (era #e65100) para llegar a 4,5:1 con texto blanco
         blue: "#ef6c00",
         accent: "#ff9800",
         body: "#3e2723",

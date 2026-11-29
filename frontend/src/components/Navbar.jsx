@@ -5,6 +5,11 @@
  * Maneja el menú lateral (Sidebar), el título dinámico basado en la ruta,
  * el acceso al perfil de usuario con refresco de caché de imagen.
  * Ahora incluye lógica adaptable de colores y saludos según el horario local.
+ *
+ * PASO 4 (contraste): sin colores fijos. Los textos sobre el encabezado usan
+ * text-jw-text-light (AppContext lo corrige si el color del tema no se lee),
+ * las separaciones y fondos al pasar el puntero salen de ese mismo color, y
+ * "Cerrar sesión" usa el token --color-jw-peligro.
  */
 
 // --- IMPORTACIONES DE LIBRERÍAS ---
@@ -440,7 +445,7 @@ function Navbar() {
             aria-label={t("nav_open_menu", "Abrir menú de navegación")}
             aria-expanded={isMenuOpen}
             aria-controls="menu-lateral"
-            className="p-1.5 sm:p-2 hover:bg-white/20 text-jw-text-light hover:-translate-y-1 rounded-md transition-all duration-300 active:scale-90 shrink-0 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] me-1"
+            className="p-1.5 sm:p-2 hover:bg-jw-text-light/20 text-jw-text-light hover:-translate-y-1 rounded-md transition-all duration-300 active:scale-90 shrink-0 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] me-1"
           >
             <Menu className="w-7 h-7" />
           </button>
@@ -450,13 +455,13 @@ function Navbar() {
             to="/"
             onClick={closeMenus}
             aria-label={t("nav_go_home", "Ir al inicio")}
-            className="p-1.5 sm:p-2 hover:bg-white/20 text-jw-text-light hover:-translate-y-1 rounded-md transition-all duration-300 active:scale-90 shrink-0 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] me-2 sm:me-3"
+            className="p-1.5 sm:p-2 hover:bg-jw-text-light/20 text-jw-text-light hover:-translate-y-1 rounded-md transition-all duration-300 active:scale-90 shrink-0 hover:shadow-[0_0_15px_rgba(255,255,255,0.1)] me-2 sm:me-3"
           >
             <Home className="w-7 h-7" />
           </NavLink>
 
           <div
-            className="flex flex-row items-baseline gap-2 sm:gap-3 border-s ps-3 sm:ps-4 border-white/20 min-w-0 flex-grow overflow-hidden"
+            className="flex flex-row items-baseline gap-2 sm:gap-3 border-s ps-3 sm:ps-4 border-jw-text-light/20 min-w-0 flex-grow overflow-hidden"
           >
             <span className="text-base font-normal tracking-wide text-jw-text-light opacity-80 hidden lg:block italic shrink-0">
               {t("nav_system_title", "Sistema de Gestión")}
@@ -484,7 +489,7 @@ function Navbar() {
               "nav_my_account_options",
               "Ver opciones de mi cuenta",
             )}
-            className="flex items-center gap-3 sm:gap-5 p-0 px-1 hover:bg-white/20 rounded-full transition-all active:scale-95 border border-transparent"
+            className="flex items-center gap-3 sm:gap-5 p-0 px-1 hover:bg-jw-text-light/20 rounded-full transition-all active:scale-95 border border-transparent"
           >
             {/* Saludo y nombre de usuario (alineado al inicio del texto en cualquier idioma) */}
             <div className="hidden md:flex flex-col items-start text-start leading-none shrink min-w-0 overflow-hidden">
@@ -510,7 +515,7 @@ function Navbar() {
                   fetchPriority="high"
                 />
               ) : (
-                <User className="text-jw-text-main/40 w-7 h-7" />
+                <User className="text-jw-texto-tenue w-7 h-7" />
               )}
             </div>
           </button>
@@ -526,10 +531,10 @@ function Navbar() {
               <div
                 className="py-4 px-6 menu-header-dynamic text-start relative z-20"
               >
-                <p className="text-lg font-bold leading-tight text-white drop-shadow-sm">
+                <p className="text-lg font-bold leading-tight text-jw-text-light drop-shadow-sm">
                   {user?.nombre_completo}
                 </p>
-                <p className="text-sm text-white/70 italic mt-0.5 font-light">
+                <p className="text-sm text-jw-text-light/80 italic mt-0.5 font-light">
                   @{user?.username}
                 </p>
               </div>
@@ -550,7 +555,7 @@ function Navbar() {
                     <p>
                       {user?.ciudad}, {user?.partido}
                     </p>
-                    <p className="opacity-70">
+                    <p className="text-jw-texto-suave">
                       {user?.provincia}, {user?.pais}
                     </p>
                   </div>
@@ -582,9 +587,9 @@ function Navbar() {
                   </button>
                   <button
                     onClick={handleLogout}
-                    className={`w-full flex items-center gap-3 p-2 hover:bg-red-500/20 rounded-xl text-sm transition-all text-red-500 group text-start font-medium active:scale-95`}
+                    className={`w-full flex items-center gap-3 p-2 hover:bg-jw-peligro/15 rounded-xl text-sm transition-all text-jw-peligro group text-start font-medium active:scale-95`}
                   >
-                    <LogOut className="w-4 h-4 text-red-500 group-hover:text-red-600" />
+                    <LogOut className="w-4 h-4 text-jw-peligro" />
                     <span>{t("nav_logout", "Cerrar sesión")}</span>
                   </button>
                 </div>
@@ -607,12 +612,12 @@ function Navbar() {
       >
         <div className="menu-header-dynamic shrink-0 py-5 px-5 text-jw-text-light flex justify-between items-start relative z-20">
           <div className="flex items-center gap-4">
-            <LayoutGrid className="w-8 h-8 shrink-0 text-white drop-shadow-md" />
+            <LayoutGrid className="w-8 h-8 shrink-0 text-jw-text-light drop-shadow-md" />
             <div className="flex flex-col items-start text-start">
-              <span className="text-[0.625rem] tracking-[0.3em] font-black uppercase opacity-60">
+              <span className="text-[0.625rem] tracking-[0.3em] font-black uppercase opacity-80">
                 {t("nav_menu_title", "Menú Principal")}
               </span>
-              <span className="text-sm font-bold italic text-white">
+              <span className="text-sm font-bold italic text-jw-text-light">
                 {user?.congregacion_nombre}
               </span>
             </div>
@@ -625,9 +630,9 @@ function Navbar() {
               botonMenuRef.current?.focus();
             }}
             aria-label={t("nav_close_menu", "Cerrar menú de navegación")}
-            className="hover:bg-white/20 p-2 rounded-full transition-all"
+            className="hover:bg-jw-text-light/20 p-2 rounded-full transition-all"
           >
-            <X className="w-6 h-6 text-white" />
+            <X className="w-6 h-6 text-jw-text-light" />
           </button>
         </div>
 

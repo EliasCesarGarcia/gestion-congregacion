@@ -5,6 +5,10 @@
  * Se eliminaron los contenedores de ancho máximo relativo para evitar
  * desplazamientos al cambiar el tamaño de fuente (SEO 2026).
  * Incluye marcado semántico Schema.org para mejorar el posicionamiento local.
+ *
+ * PASO 4 (contraste): sin grises ni blancos fijos. Todos los textos y las
+ * líneas separadoras usan text-jw-text-light, que AppContext corrige si el
+ * color del tema no se lee sobre el color del encabezado.
  */
 
 // --- IMPORTACIONES DE LIBRERÍAS Y COMPONENTES ---
@@ -86,7 +90,7 @@ function Footer() {
               {t("nav_congregation", "Congregación")} {user.congregacion_nombre}
             </span>
             {/* El uso de <bdi> garantiza que los paréntesis se rendericen de forma correcta en hebreo/árabe */}
-            <span className="opacity-70 text-xs font-light shrink-0">
+            <span className="opacity-80 text-xs font-light shrink-0">
               <bdi>({user.numero_congregacion})</bdi>
             </span>
 
@@ -95,9 +99,9 @@ function Footer() {
               <>
                 <span
                   aria-hidden="true"
-                  className="h-3.5 w-px bg-white/30 mx-1.5 shrink-0"
+                  className="h-3.5 w-px bg-jw-text-light/30 mx-1.5 shrink-0"
                 />
-                <span className="opacity-70 text-xs font-light shrink-0">
+                <span className="opacity-80 text-xs font-light shrink-0">
                   {t("nav_circuit", "Circuito")} <bdi>{user.circuito}</bdi>
                 </span>
               </>
@@ -174,7 +178,7 @@ function Footer() {
                     <>
                       <span
                         aria-hidden="true"
-                        className="h-3 w-px bg-white/30 mx-2 self-center shrink-0"
+                        className="h-3 w-px bg-jw-text-light/30 mx-2 self-center shrink-0"
                       />
                       <span className="shrink-0">
                         {t("nav_postal_code", "CP")}{" "}
@@ -188,7 +192,7 @@ function Footer() {
             {/* REGIÓN GEOGRÁFICA INTERNA */}
             {/* El navegador ubica el icono de la región a la derecha automáticamente en RTL */}
             <div
-              className={`flex items-center gap-2 text-xs text-gray-200 font-light italic w-full min-w-0 not-italic ${isRtl ? "text-right" : "text-left"}`}
+              className={`flex items-center gap-2 text-xs text-jw-text-light opacity-80 font-light italic w-full min-w-0 not-italic ${isRtl ? "text-right" : "text-left"}`}
             >
               <Globe className="w-3.5 h-3.5 opacity-60 shrink-0" />
               <p
@@ -206,7 +210,7 @@ function Footer() {
         {/* --- SECCIÓN DERECHA: ENLACES DE SOPORTE Y LEGAL --- */}
         {/* En RTL, alineamos este bloque a la izquierda de la pantalla para mantener la simetría */}
         <div
-          className={`flex flex-col ${isRtl ? "items-start md:items-start text-left" : "items-start md:items-end text-left md:text-right"} gap-2 max-w-full shrink-0 pt-3 sm:pt-0 border-t border-white/5 sm:border-none w-full sm:w-auto`}
+          className={`flex flex-col ${isRtl ? "items-start md:items-start text-left" : "items-start md:items-end text-left md:text-right"} gap-2 max-w-full shrink-0 pt-3 sm:pt-0 border-t border-jw-text-light/10 sm:border-none w-full sm:w-auto`}
         >
           {/* Enlace al Centro de Ayuda */}
           <Link
@@ -218,7 +222,7 @@ function Footer() {
           </Link>
 
           {/* Copyright y Atribución Institucional */}
-          <p className="text-[0.6rem] opacity-60 tracking-[0.2em] uppercase font-light">
+          <p className="text-[0.6rem] opacity-80 tracking-[0.2em] uppercase font-light">
             © 2026 {t("footer_title", "GESTIÓN LOCAL TEOCRÁTICA")} •{" "}
             <span itemProp="areaServed">
               {t("footer_use", "Uso Institucional")}
@@ -226,7 +230,7 @@ function Footer() {
           </p>
 
           {/* Versión */}
-          <p className="text-[0.6rem] text-gray-300 tracking-[0.2em] uppercase font-light">
+          <p className="text-[0.6rem] text-jw-text-light opacity-80 tracking-[0.2em] uppercase font-light">
             S.G. v2.6 •{" "}
             <span itemProp="areaServed">
               {t("footer_terms", "Condiciones de Uso")}

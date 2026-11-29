@@ -16,6 +16,9 @@
  *    que listas desplegables, barras de scroll y teclado nativo combinen.
  *  - Lectura y escritura segura de localStorage (modo privado o bloqueado).
  *
+ * PASO 4: nuevo token --color-jw-peligro (rojo legible sobre la tarjeta de
+ * cada tema; lo usan Boton, Campo y el menú de perfil).
+ *
  * PASO 3: los temas salen del registro único (config/themeConfig.js).
  *  - Ya no hay paletas ni mapas de imágenes repetidos en este archivo.
  *  - Las imágenes, el color de base y el filtro del fondo se pasan al CSS por
@@ -41,7 +44,7 @@ import {
   temaPorId,
 } from "../config/themeConfig";
 import { useParallax } from "../hooks/useParallax";
-import { esOscuro, textoLegible } from "../lib/colores";
+import { esOscuro, primerColorLegible, textoLegible } from "../lib/colores";
 
 export const AppContext = createContext();
 
@@ -62,6 +65,17 @@ const MIN_CONTRASTE_TEXTO = 4.5;
 // Texto claro sobre el color del encabezado/menú (títulos grandes en negrita
 // e íconos): 3. Subirlo a 4,5 corrige más temas, pero cambia más su aspecto.
 const MIN_CONTRASTE_ENCABEZADO = 3;
+
+// Rojo de errores y acciones peligrosas: se prueba primero el rojo normal y,
+// si no se lee sobre la tarjeta del tema, un rojo más oscuro o más claro.
+const ROJO_PELIGRO = "#dc2626";
+const ROJOS_ALTERNATIVOS = [
+  "#b91c1c",
+  "#991b1b",
+  "#f87171",
+  "#fca5a5",
+  "#fecaca",
+];
 
 const TAMANOS_VALIDOS = ["small", "normal", "large", "extra"];
 
@@ -224,8 +238,16 @@ export function AppProvider({ children }) {
       MIN_CONTRASTE_TEXTO,
     );
 
+    const peligro = primerColorLegible(
+      ROJO_PELIGRO,
+      [currentThemeData.card],
+      ROJOS_ALTERNATIVOS,
+      MIN_CONTRASTE_TEXTO,
+    );
+
     return {
       ...currentThemeData,
+      peligro,
       text_main,
       text_light,
       sobre_accent,
@@ -258,6 +280,7 @@ export function AppProvider({ children }) {
       "text-light",
       "border",
       "sobre-accent",
+      "peligro",
     ];
     props.forEach((p) => {
       const key = p.replace("-", "_");

@@ -3,12 +3,14 @@
  * UBICACIÓN: frontend/src/components/ui/Boton.jsx
  * DESCRIPCIÓN: Botón compartido. Variantes: primario, suave y peligro.
  * Solo usa variables de tema (jw-*), así que sigue los temas y horarios.
+ * "peligro" usa --color-jw-peligro: un rojo que AppContext ajusta para que se
+ * lea sobre la tarjeta de cada tema (claro u oscuro).
  */
 
 const VARIANTES = {
   primario: "bg-jw-navy text-jw-text-light hover:opacity-90",
   suave: "border border-jw-border text-jw-text-main hover:bg-jw-accent/20",
-  peligro: "border border-red-500/40 text-red-600 hover:bg-red-500/10",
+  peligro: "border border-jw-peligro/40 text-jw-peligro hover:bg-jw-peligro/10",
 };
 
 function Boton({

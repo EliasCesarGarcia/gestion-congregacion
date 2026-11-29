@@ -20,7 +20,9 @@
  *
  * FASE 1 (hecha): limpieza sin cambio visual.
  * FASE 2 (hecha): tokens y estilo "Apple".
- * PASO 3 (este archivo): ya no hay una regla por tema. Las fotos, el color de
+ * PASO 4: el texto base del <body> usa el color de texto del tema (antes un
+ * gris fijo, ilegible en los temas oscuros) y se suma --color-jw-peligro.
+ * PASO 3: ya no hay una regla por tema. Las fotos, el color de
  * base y el filtro del fondo llegan por variables que escribe AppContext.jsx
  * a partir del registro único (config/themeConfig.js). Las reglas marcadas
  * "PENDIENTE" se revisan en la Fase 4.
@@ -42,6 +44,9 @@
   --color-jw-text-light: #ffffff;
   /* Texto legible sobre el color de acento (AppContext lo recalcula) */
   --color-jw-sobre-accent: #ffffff;
+  /* Rojo de errores y acciones peligrosas, legible sobre la tarjeta del tema
+     (AppContext lo recalcula) */
+  --color-jw-peligro: #dc2626;
 }
 
 /* ==========================================================
@@ -134,7 +139,7 @@ html {
 }
 
 body {
-  @apply bg-jw-body text-gray-900 antialiased;
+  @apply bg-jw-body text-jw-text-main antialiased;
   max-width: 100vw;
   overflow-x: hidden;
   position: relative;

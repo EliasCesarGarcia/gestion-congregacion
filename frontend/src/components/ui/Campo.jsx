@@ -9,6 +9,7 @@
  *   que NO desaparece al escribir: dice la regla del campo.
  * - Si el campo está mal, el error se ve en rojo ENCIMA de la ayuda (la regla
  *   sigue a la vista) y sin borrar lo ya escrito.
+ * - Los errores usan --color-jw-peligro (rojo ajustado al tema para que se lea).
  * - `contador`: muestra "largo/máximo" a la derecha (necesita `maxLength`).
  *   En el área de texto está activado por defecto.
  */
@@ -38,7 +39,7 @@ function Envoltorio({
       >
         {label}
         {obligatorio && (
-          <span className="text-red-500" aria-hidden="true">
+          <span className="text-jw-peligro" aria-hidden="true">
             {" "}
             *
           </span>
@@ -49,7 +50,7 @@ function Envoltorio({
         <p
           id={`${id}-msg`}
           aria-live="polite"
-          className="flex items-start gap-1 text-xs text-red-500 mt-1"
+          className="flex items-start gap-1 text-xs text-jw-peligro mt-1"
         >
           <AlertCircle
             size={14}
@@ -75,7 +76,7 @@ function Envoltorio({
             <span
               className={`text-xs shrink-0 tabular-nums ${
                 largo >= maximo
-                  ? "text-red-500"
+                  ? "text-jw-peligro"
                   : "text-jw-text-main opacity-60"
               }`}
               aria-hidden="true"
@@ -90,7 +91,7 @@ function Envoltorio({
 }
 
 const claseBorde = (error) =>
-  error ? "border-red-500" : "border-jw-border focus:border-jw-accent";
+  error ? "border-jw-peligro" : "border-jw-border focus:border-jw-accent";
 
 // Ids de los textos que describen al campo (error y ayuda, si existen).
 const describedBy = (id, error, ayuda) => {

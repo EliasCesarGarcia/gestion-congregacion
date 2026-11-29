@@ -76,3 +76,29 @@ export function textoLegible(preferido, fondos, minimo = 4.5) {
     Math.min(...lista.map((fondo) => contraste(candidato, fondo)));
   return peorCaso(NEGRO) >= peorCaso(BLANCO) ? NEGRO : BLANCO;
 }
+
+/**
+ * Elige, de una lista ORDENADA de candidatos, el primero que se lee bien
+ * (contraste mínimo) sobre TODOS los fondos. Se usa para colores que deben
+ * conservar su tono, como el rojo de errores: se prueba primero el más parecido
+ * al original y, si el tema es oscuro, los rojos más claros.
+ * - Si el color preferido ya se lee bien, se respeta tal cual.
+ * - Si ningún candidato llega al mínimo, devuelve el de mayor contraste.
+ * - Si algún color no se puede medir, se respeta el preferido.
+ */
+export function primerColorLegible(preferido, fondos, candidatos, minimo = 4.5) {
+  const lista = Array.isArray(fondos) ? fondos : [fondos];
+  const peorCaso = (color) =>
+    Math.min(...lista.map((fondo) => contraste(color, fondo)));
+  if (lista.some((fondo) => contraste(preferido, fondo) === null)) {
+    return preferido;
+  }
+  if (peorCaso(preferido) >= minimo) return preferido;
+
+  const bueno = candidatos.find((c) => peorCaso(c) >= minimo);
+  if (bueno) return bueno;
+  return candidatos.reduce(
+    (mejor, c) => (peorCaso(c) > peorCaso(mejor) ? c : mejor),
+    candidatos[0],
+  );
+}
