@@ -14,11 +14,13 @@
  *  - Se quitó la marca de agua (silueta con tablet) de la tarjeta de temas.
  *  - "Demo Visual en Vivo" pasó a llamarse "Previsualización", con selector de
  *    dispositivo: PC y Laptop (horizontal), Tablet y Celular (vertical).
- *  - Las imágenes de la previsualización salen de backgroundImagesMap
+ *  - Las imágenes de la previsualización salen del registro de temas
  *    (themeConfig.js), ya no hay un mapa repetido acá.
  *
- * Pendiente para el paso 3 (registro único de temas): la paleta del tema
- * "Automático" sigue repetida acá y en AppContext.jsx.
+ * PASO 3: la lista de temas, sus colores y sus imágenes salen del registro
+ * único (config/themeConfig.js). Para agregar un tema solo se toca ese
+ * archivo (y, si el ícono es nuevo, el mapa ICONOS de acá abajo).
+ * El botón "Volver" queda siempre alineado al inicio (izquierda en español).
  */
 
 import { useContext, useMemo, useState } from "react";
@@ -44,11 +46,22 @@ import {
 } from "lucide-react";
 
 import { AppContext } from "../context/AppContext";
-import { themePalettes, backgroundImagesMap } from "../config/themeConfig";
+import { HORARIOS, TEMAS, imagenesDe, paletaDe } from "../config/themeConfig";
 import Boton from "../components/ui/Boton";
 import LineaRotulada from "../components/ui/LineaRotulada";
 import Tarjeta from "../components/ui/Tarjeta";
 import TituloSeccion from "../components/ui/TituloSeccion";
+
+// Íconos de los temas: el registro (themeConfig.js) guarda solo el nombre.
+const ICONOS = {
+  SunMoon,
+  Waves,
+  Leaf,
+  Moon,
+  Sun,
+  Terminal,
+  Flower2,
+};
 
 // Idiomas de la lista. `name` es el nombre en el propio idioma (no se traduce)
 // y `key` es la clave con la traducción de ese nombre al idioma actual.
@@ -111,7 +124,6 @@ const supportedLanguages = [
   { code: "qu", name: "Runasimi", key: "lang_qu" },
 ];
 
-const TIMES_OF_DAY = ["manana", "tarde", "noche"];
 const FONT_SIZES = ["small", "normal", "large", "extra"];
 
 // Tamaño de la "A" de cada posición del slider (clases completas, en rem).
@@ -152,52 +164,12 @@ const DISPOSITIVOS = [
   },
 ];
 
-// Paleta del tema "Automático" (igual a la de AppContext.jsx).
-const COLORES_AUTOMATICO = {
-  manana: {
-    navy: "#33558b",
-    accent: "#8eb4f5",
-    body: "#f0f4f8",
-    card: "#ffffff",
-    text_main: "#1a1a1a",
-    text_light: "#ffffff",
-  },
-  tarde: {
-    navy: "#3e4a59",
-    accent: "#a1b4c7",
-    body: "#f5f7fa",
-    card: "#ffffff",
-    text_main: "#1a1a1a",
-    text_light: "#ffffff",
-  },
-  noche: {
-    navy: "#1a335a",
-    accent: "#4a6da7",
-    body: "#f5f5f5",
-    card: "#ffffff",
-    text_main: "#1a1a1a",
-    text_light: "#ffffff",
-  },
-};
-
 // Al entrar, la previsualización muestra el dispositivo que se está usando.
 const detectarDispositivo = () => {
   const ancho = window.innerWidth;
   if (ancho < 640) return "celular";
   if (ancho < 1024) return "tablet";
   return "pc";
-};
-
-const coloresDe = (themeId, time) =>
-  themeId === "default"
-    ? COLORES_AUTOMATICO[time]
-    : (themePalettes[themeId]?.[time] ?? COLORES_AUTOMATICO[time]);
-
-// Imagen de fondo del tema para un horario y formato (null si no tiene).
-const imagenFondo = (themeId, time, formato) => {
-  const efecto = themePalettes[themeId]?.effect;
-  const archivo = backgroundImagesMap[efecto]?.[time]?.[formato];
-  return archivo ? `/images/themes/${archivo}` : null;
 };
 
 // Estilo común de las filas de las listas (temas e idiomas).
@@ -229,20 +201,15 @@ function ConfiguracionPage() {
     t("time_night", "Noche"),
   ];
 
-  const themes = [
-    {
-      id: "default",
-      name: t("theme_default", "Automático"),
-      desc: t("theme_default_desc", "Cambia según la hora del día"),
-      icon: SunMoon,
-    },
-    { id: "oceano", name: t("theme_ocean", "Océano"), icon: Waves },
-    { id: "otono", name: t("theme_autumn", "Otoño"), icon: Leaf },
-    { id: "oscuro", name: t("theme_dark", "Noche"), icon: Moon },
-    { id: "solar", name: t("theme_solar", "Verano"), icon: Sun },
-    { id: "retro", name: t("theme_retro", "Retro"), icon: Terminal },
-    { id: "primavera", name: t("theme_spring", "Primavera"), icon: Flower2 },
-  ];
+  // Lista de temas armada desde el registro (themeConfig.js)
+  const themes = TEMAS.map((tema) => ({
+    id: tema.id,
+    name: t(tema.nombre.clave, tema.nombre.defecto),
+    desc: tema.descripcion
+      ? t(tema.descripcion.clave, tema.descripcion.defecto)
+      : null,
+    icon: ICONOS[tema.icono] ?? Sun,
+  }));
 
   const nombresDispositivo = {
     pc: t("device_pc", "PC"),
@@ -299,7 +266,7 @@ function ConfiguracionPage() {
       <h1 className="sr-only">{t("nav_config", "Configuración")}</h1>
 
       {/* ENCABEZADO */}
-      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-6">
+      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-6 text-start">
         <Boton
           variante="suave"
           className="bg-jw-card shadow-tarjeta"
@@ -419,7 +386,7 @@ function ConfiguracionPage() {
             className="relative mt-4 flex h-[16rem] w-full items-center justify-center"
             style={{ perspective: "1000px" }}
           >
-            {TIMES_OF_DAY.map((time, idx) => {
+            {HORARIOS.map((time, idx) => {
               let offset = idx - previewIndex;
               if (offset === 2) offset = -1;
               if (offset === -2) offset = 1;
@@ -432,8 +399,9 @@ function ConfiguracionPage() {
               const rotateY = isRtl ? offset * 15 : offset * -15;
               const scale = isActive ? 1 : 0.85;
 
-              const colors = coloresDe(userTheme, time);
-              const bgImage = imagenFondo(userTheme, time, dispositivo.formato);
+              const colors = paletaDe(userTheme, time);
+              const bgImage =
+                imagenesDe(userTheme, time)?.[dispositivo.formato] ?? null;
 
               return (
                 <div

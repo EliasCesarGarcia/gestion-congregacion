@@ -19,8 +19,11 @@
  * El menú lateral tiene su propio archivo: styles/menuLateral.css.
  *
  * FASE 1 (hecha): limpieza sin cambio visual.
- * FASE 2 (este archivo): tokens y estilo "Apple". Las reglas marcadas
- * "PENDIENTE" se revisan en las Fases 3 y 4.
+ * FASE 2 (hecha): tokens y estilo "Apple".
+ * PASO 3 (este archivo): ya no hay una regla por tema. Las fotos, el color de
+ * base y el filtro del fondo llegan por variables que escribe AppContext.jsx
+ * a partir del registro único (config/themeConfig.js). Las reglas marcadas
+ * "PENDIENTE" se revisan en la Fase 4.
  */
 
 @import "tailwindcss";
@@ -145,6 +148,9 @@ body {
   width: 100%;
   position: relative;
   z-index: 10;
+  /* Color de base detrás de la foto del tema (lo escribe AppContext según el
+     tema; sin foto queda transparente y se ve el fondo del <body>). */
+  background-color: var(--tema-fondo-base, transparent);
   /* PENDIENTE (Fase 3): obliga a poner text-start en cada pantalla */
   text-align: center;
 }
@@ -311,6 +317,13 @@ input[type="range"].custom-slider::-moz-range-track {
 
 /* ==========================================================
    5. FONDOS CON PARALLAX (useParallax.js mueve #parallax-bg)
+   La foto, el filtro y la opacidad dependen del tema y del horario, y los
+   escribe AppContext.jsx como variables en <html>:
+     --tema-bg-pc / --tema-bg-movil   foto horizontal / vertical
+     --tema-filtro, --tema-opacidad   ajustes de la foto
+     --tema-fondo-base                color detrás de la foto (en #root)
+   Un tema sin foto no define estas variables: no se ve imagen y el filtro y
+   la opacidad quedan en sus valores comunes.
    ========================================================== */
 
 /* Imagen de fondo principal */
@@ -323,16 +336,25 @@ input[type="range"].custom-slider::-moz-range-track {
   width: 100vw;
   z-index: -2;
   pointer-events: none;
+  background-image: var(--tema-bg-pc, none);
   background-position: center center;
   background-repeat: no-repeat;
   background-size: cover;
-  opacity: 0.7;
-  filter: contrast(1.1) brightness(1);
+  image-rendering: -webkit-optimize-contrast;
+  opacity: var(--tema-opacidad, 0.7);
+  filter: var(--tema-filtro, contrast(1.1) brightness(1));
   will-change: transform;
   /* El movimiento (transform) lo hace useParallax.js */
   transition:
     background-image 1s ease-in-out,
     opacity 0.5s;
+}
+
+/* Pantallas verticales (celulares y tablets de pie): foto vertical */
+@media (orientation: portrait) {
+  #parallax-bg {
+    background-image: var(--tema-bg-movil, none);
+  }
 }
 
 /* Degradado de profundidad */
@@ -350,92 +372,6 @@ input[type="range"].custom-slider::-moz-range-track {
   );
   opacity: var(--depth-op, 0);
   will-change: opacity;
-}
-
-/* Rutas de las imágenes según tema (data-theme) y horario (data-time) */
-
-/* Océano */
-html[data-theme="wave"][data-time="manana"] {
-  --bg-pc: url("/images/themes/oceano-pc-body-morning.webp");
-  --bg-movil: url("/images/themes/oceano-movil-body-morning.webp");
-}
-html[data-theme="wave"][data-time="tarde"] {
-  --bg-pc: url("/images/themes/oceano-pc-body-afternoon.webp");
-  --bg-movil: url("/images/themes/oceano-movil-body-afternoon.webp");
-}
-html[data-theme="wave"][data-time="noche"] {
-  --bg-pc: url("/images/themes/oceano-pc-body-night.webp");
-  --bg-movil: url("/images/themes/oceano-movil-body-night.webp");
-}
-
-/* Otoño */
-html[data-theme="leaves"][data-time="manana"] {
-  --bg-pc: url("/images/themes/otono-pc-body-morning.webp");
-  --bg-movil: url("/images/themes/otono-movil-body-morning.webp");
-}
-html[data-theme="leaves"][data-time="tarde"] {
-  --bg-pc: url("/images/themes/otono-pc-body-afternoon.webp");
-  --bg-movil: url("/images/themes/otono-movil-body-afternoon.webp");
-}
-html[data-theme="leaves"][data-time="noche"] {
-  --bg-pc: url("/images/themes/otono-pc-body-night.webp");
-  --bg-movil: url("/images/themes/otono-movil-body-night.webp");
-}
-
-/* Modo noche */
-html[data-theme="neon"][data-time="manana"] {
-  --bg-pc: url("/images/themes/noche-pc-body-morning.webp");
-  --bg-movil: url("/images/themes/noche-movil-body-morning.webp");
-}
-html[data-theme="neon"][data-time="tarde"] {
-  --bg-pc: url("/images/themes/noche-pc-body-afternoon.webp");
-  --bg-movil: url("/images/themes/noche-movil-body-afternoon.webp");
-}
-html[data-theme="neon"][data-time="noche"] {
-  --bg-pc: url("/images/themes/noche-pc-body-night.webp");
-  --bg-movil: url("/images/themes/noche-movil-body-night.webp");
-}
-
-/* Aplicación de la imagen (escritorio) */
-html[data-theme="wave"] #parallax-bg,
-html[data-theme="leaves"] #parallax-bg,
-html[data-theme="neon"] #parallax-bg {
-  background-image: var(--bg-pc);
-  image-rendering: -webkit-optimize-contrast;
-}
-
-/* Color de base y filtros por tema.
-   PENDIENTE (Fases 3 y 4): colores fijos que no siguen al tema */
-html[data-theme="wave"] #root {
-  background-color: #000512 !important;
-}
-html[data-theme="wave"] #parallax-bg {
-  filter: brightness(0.9) contrast(1.1) saturate(1.1);
-}
-
-html[data-theme="leaves"] #root {
-  background-color: #1a1110 !important;
-}
-html[data-theme="leaves"] #parallax-bg {
-  filter: contrast(1.1) brightness(1) saturate(1.2);
-  opacity: 0.8;
-}
-
-html[data-theme="neon"] #root {
-  background-color: #000000 !important;
-}
-html[data-theme="neon"] #parallax-bg {
-  filter: contrast(1.2) brightness(0.9);
-  opacity: 0.85;
-}
-
-/* Celulares: imagen vertical */
-@media (max-width: 768px) {
-  html[data-theme="wave"] #parallax-bg,
-  html[data-theme="leaves"] #parallax-bg,
-  html[data-theme="neon"] #parallax-bg {
-    background-image: var(--bg-movil);
-  }
 }
 
 /* ==========================================================
@@ -492,8 +428,9 @@ html[dir="rtl"] .nav-item-selected {
     color-mix(in srgb, var(--header-accent), transparent 80%);
 }
 
-/* Resplandor del modo noche */
-html[data-theme="neon"] .menu-header-dynamic {
+/* Resplandor de los temas que lo piden (resplandor: true en themeConfig.js;
+   AppContext pone el atributo data-resplandor en <html>) */
+html[data-resplandor] .menu-header-dynamic {
   --neon-glow: color-mix(in srgb, var(--color-jw-accent), transparent 80%);
   box-shadow: inset 0 20px 40px -10px var(--neon-glow);
 }

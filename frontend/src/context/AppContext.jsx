@@ -15,6 +15,14 @@
  *  - Se le avisa al navegador si el tema es claro u oscuro (color-scheme), para
  *    que listas desplegables, barras de scroll y teclado nativo combinen.
  *  - Lectura y escritura segura de localStorage (modo privado o bloqueado).
+ *
+ * PASO 3: los temas salen del registro único (config/themeConfig.js).
+ *  - Ya no hay paletas ni mapas de imágenes repetidos en este archivo.
+ *  - Las imágenes, el color de base y el filtro del fondo se pasan al CSS por
+ *    variables (--tema-bg-pc, --tema-bg-movil, --tema-fondo-base,
+ *    --tema-filtro, --tema-opacidad): index.css ya no tiene una regla por tema.
+ *  - Las variables de tema se aplican con useLayoutEffect, antes de dibujar la
+ *    pantalla, para que no se vea un destello con los colores del tema anterior.
  */
 
 import axios from "axios";
@@ -27,7 +35,11 @@ import React, {
   useMemo,
 } from "react";
 import { Helmet } from "react-helmet-async";
-import { themePalettes, backgroundImagesMap } from "../config/themeConfig";
+import {
+  TEMA_POR_DEFECTO,
+  resolverTema,
+  temaPorId,
+} from "../config/themeConfig";
 import { useParallax } from "../hooks/useParallax";
 import { esOscuro, textoLegible } from "../lib/colores";
 
@@ -68,6 +80,15 @@ const guardarLocal = (clave, valor) => {
     localStorage.setItem(clave, valor);
   } catch {
     /* sin almacenamiento: la preferencia vale solo para esta visita */
+  }
+};
+
+// Escribe una variable CSS en <html>; sin valor (null, undefined o "") la quita.
+const fijarVariable = (root, nombre, valor) => {
+  if (valor === null || valor === undefined || valor === "") {
+    root.style.removeProperty(nombre);
+  } else {
+    root.style.setProperty(nombre, String(valor));
   }
 };
 
@@ -162,11 +183,9 @@ export function AppProvider({ children }) {
   const fontSize = TAMANOS_VALIDOS.includes(fontSizeGuardado)
     ? fontSizeGuardado
     : "normal";
-  const userTheme =
-    userThemeGuardado === "default" ||
-    Object.hasOwn(themePalettes, userThemeGuardado)
-      ? userThemeGuardado
-      : "default";
+  const userTheme = temaPorId(userThemeGuardado)
+    ? userThemeGuardado
+    : TEMA_POR_DEFECTO;
 
   // LÓGICA DE TIEMPO: Determina si es Mañana, Tarde o Noche
   const getCurrentTimeOfDay = useCallback(() => {
@@ -180,55 +199,13 @@ export function AppProvider({ children }) {
 
   // CÁLCULO DEL TEMA ACTIVO (Optimizado con useMemo)
   const activeTheme = useMemo(() => {
-    let currentThemeData;
+    const tema = resolverTema(userTheme);
+    const currentThemeData = { ...tema.paleta[timeOfDay], effect: tema.efecto };
     const currentGreeting = {
       manana: "Buenos días,",
       tarde: "Buenas tardes,",
       noche: "Buenas noches,",
     }[timeOfDay];
-
-    if (userTheme === "default") {
-      // Colores por defecto si el usuario no eligió un tema manual
-      const defaults = {
-        manana: {
-          navy: "#33558b",
-          blue: "#4a6da7",
-          accent: "#8eb4f5",
-          body: "#f0f4f8",
-          card: "#ffffff",
-          text_main: "#1a1a1a",
-          text_light: "#ffffff",
-          border: "#d1d1d1",
-          effect: "none",
-        },
-        tarde: {
-          navy: "#3e4a59",
-          blue: "#5c6b7d",
-          accent: "#a1b4c7",
-          body: "#f5f7fa",
-          card: "#ffffff",
-          text_main: "#1a1a1a",
-          text_light: "#ffffff",
-          border: "#cfd8dc",
-          effect: "none",
-        },
-        noche: {
-          navy: "#1a335a",
-          blue: "#214382",
-          accent: "#4a6da7",
-          body: "#f5f5f5",
-          card: "#ffffff",
-          text_main: "#1a1a1a",
-          text_light: "#ffffff",
-          border: "#d1d1d1",
-          effect: "none",
-        },
-      };
-      currentThemeData = defaults[timeOfDay];
-    } else {
-      const baseTheme = themePalettes[userTheme];
-      currentThemeData = { ...baseTheme[timeOfDay], effect: baseTheme.effect };
-    }
 
     // CONTRASTE AUTOMÁTICO: solo cambia un color si no se lee bien.
     const text_main = textoLegible(
@@ -253,16 +230,23 @@ export function AppProvider({ children }) {
       text_light,
       sobre_accent,
       esquema: esOscuro(currentThemeData.card) ? "dark" : "light",
+      imagenes: tema.imagenes?.[timeOfDay] ?? null,
+      fondo: tema.fondo,
+      resplandor: tema.resplandor,
       greeting: currentGreeting,
     };
   }, [userTheme, timeOfDay]);
 
   // EFECTO: Sincronización de Variables CSS con el DOM
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-theme", activeTheme.effect);
     root.setAttribute("data-time", timeOfDay);
     root.style.colorScheme = activeTheme.esquema;
+
+    // Resplandor del encabezado de los menús (solo algunos temas)
+    if (activeTheme.resplandor) root.setAttribute("data-resplandor", "");
+    else root.removeAttribute("data-resplandor");
 
     const props = [
       "navy",
@@ -279,6 +263,15 @@ export function AppProvider({ children }) {
       const key = p.replace("-", "_");
       root.style.setProperty(`--color-jw-${p}`, activeTheme[key]);
     });
+
+    // Fondo con foto: variables que lee index.css (sin valor = el CSS usa
+    // sus valores comunes).
+    const { imagenes, fondo } = activeTheme;
+    fijarVariable(root, "--tema-bg-pc", imagenes && `url("${imagenes.pc}")`);
+    fijarVariable(root, "--tema-bg-movil", imagenes && `url("${imagenes.movil}")`);
+    fijarVariable(root, "--tema-fondo-base", fondo?.base);
+    fijarVariable(root, "--tema-filtro", fondo?.filtro);
+    fijarVariable(root, "--tema-opacidad", fondo?.opacidad);
 
     guardarLocal("app_theme", userTheme);
   }, [userTheme, activeTheme, timeOfDay]);
@@ -322,8 +315,7 @@ export function AppProvider({ children }) {
     });
   };
   // SEO 2026: Imágenes activas para pre-carga
-  const currentImages =
-    backgroundImagesMap[activeTheme.effect]?.[timeOfDay] || null;
+  const currentImages = activeTheme.imagenes;
 
   // El circuito viene siempre fresco de /api/me; no se guarda en sessionStorage.
   const userConCircuito = useMemo(
@@ -353,15 +345,15 @@ export function AppProvider({ children }) {
           <link
             rel="preload"
             as="image"
-            href={`/images/themes/${currentImages.movil}`}
-            media="(max-width: 768px)"
+            href={currentImages.movil}
+            media="(orientation: portrait)"
             fetchpriority="high"
           />
           <link
             rel="preload"
             as="image"
-            href={`/images/themes/${currentImages.pc}`}
-            media="(min-width: 769px)"
+            href={currentImages.pc}
+            media="(orientation: landscape)"
             fetchpriority="high"
           />
         </Helmet>
