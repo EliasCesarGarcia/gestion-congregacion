@@ -4,6 +4,17 @@
  * UBICACIÓN: frontend/src/context/AppContext.jsx
  * DESCRIPCIÓN: Proveedor de estado global optimizado.
  * Gestiona la identidad del usuario y las preferencias del sistema.
+ *
+ * FASE 2 del refactor de estilos (cambios respecto a la versión anterior):
+ *  - Si el navegador guardó un tema que ya no existe, se vuelve a "default"
+ *    en vez de romper la pantalla (idem con un tamaño de letra inválido).
+ *  - Contraste automático: si el texto de un tema no se lee bien sobre sus
+ *    fondos (WCAG), se corrige solo (ver lib/colores.js). Los umbrales están
+ *    en MIN_CONTRASTE_TEXTO y MIN_CONTRASTE_ENCABEZADO.
+ *  - Nuevo token --color-jw-sobre-accent (texto legible sobre el color de acento).
+ *  - Se le avisa al navegador si el tema es claro u oscuro (color-scheme), para
+ *    que listas desplegables, barras de scroll y teclado nativo combinen.
+ *  - Lectura y escritura segura de localStorage (modo privado o bloqueado).
  */
 
 import axios from "axios";
@@ -18,6 +29,7 @@ import React, {
 import { Helmet } from "react-helmet-async";
 import { themePalettes, backgroundImagesMap } from "../config/themeConfig";
 import { useParallax } from "../hooks/useParallax";
+import { esOscuro, textoLegible } from "../lib/colores";
 
 export const AppContext = createContext();
 
@@ -31,6 +43,33 @@ const PERMISOS_VACIOS = {
 };
 
 const MODULOS_VACIOS = [];
+
+// --- CONTRASTE MÍNIMO (WCAG) ---
+// Texto de lectura (párrafos, rótulos, botones) sobre tarjeta y fondo: 4,5.
+const MIN_CONTRASTE_TEXTO = 4.5;
+// Texto claro sobre el color del encabezado/menú (títulos grandes en negrita
+// e íconos): 3. Subirlo a 4,5 corrige más temas, pero cambia más su aspecto.
+const MIN_CONTRASTE_ENCABEZADO = 3;
+
+const TAMANOS_VALIDOS = ["small", "normal", "large", "extra"];
+
+// localStorage puede fallar (modo privado, bloqueado por el navegador):
+// la pantalla nunca debe romperse por eso.
+const leerLocal = (clave, porDefecto) => {
+  try {
+    return localStorage.getItem(clave) || porDefecto;
+  } catch {
+    return porDefecto;
+  }
+};
+
+const guardarLocal = (clave, valor) => {
+  try {
+    localStorage.setItem(clave, valor);
+  } catch {
+    /* sin almacenamiento: la preferencia vale solo para esta visita */
+  }
+};
 
 export function AppProvider({ children }) {
   // MOTOR DE ANIMACIÓN: Recuperamos la referencia del motor Parallax
@@ -110,13 +149,24 @@ export function AppProvider({ children }) {
   }, [hayUsuario, modulosVersion]);
 
   // --- ACCESIBILIDAD Y TEMAS ---
-  const [fontSize, setFontSize] = useState(
-    () => localStorage.getItem("app_font_size") || "normal",
+  const [fontSizeGuardado, setFontSize] = useState(() =>
+    leerLocal("app_font_size", "normal"),
   );
-  const [userTheme, setUserTheme] = useState(
-    () => localStorage.getItem("app_theme") || "default",
+  const [userThemeGuardado, setUserTheme] = useState(() =>
+    leerLocal("app_theme", "default"),
   );
   const [, setTick] = useState(0); // Disparador para actualizar la hora del día
+
+  // Guardas: un valor desconocido (tema quitado, dato viejo o alterado) vuelve
+  // al valor por defecto en vez de romper la aplicación.
+  const fontSize = TAMANOS_VALIDOS.includes(fontSizeGuardado)
+    ? fontSizeGuardado
+    : "normal";
+  const userTheme =
+    userThemeGuardado === "default" ||
+    Object.hasOwn(themePalettes, userThemeGuardado)
+      ? userThemeGuardado
+      : "default";
 
   // LÓGICA DE TIEMPO: Determina si es Mañana, Tarde o Noche
   const getCurrentTimeOfDay = useCallback(() => {
@@ -179,7 +229,32 @@ export function AppProvider({ children }) {
       const baseTheme = themePalettes[userTheme];
       currentThemeData = { ...baseTheme[timeOfDay], effect: baseTheme.effect };
     }
-    return { ...currentThemeData, greeting: currentGreeting };
+
+    // CONTRASTE AUTOMÁTICO: solo cambia un color si no se lee bien.
+    const text_main = textoLegible(
+      currentThemeData.text_main,
+      [currentThemeData.card, currentThemeData.body],
+      MIN_CONTRASTE_TEXTO,
+    );
+    const text_light = textoLegible(
+      currentThemeData.text_light,
+      [currentThemeData.navy],
+      MIN_CONTRASTE_ENCABEZADO,
+    );
+    const sobre_accent = textoLegible(
+      currentThemeData.text_light,
+      [currentThemeData.accent],
+      MIN_CONTRASTE_TEXTO,
+    );
+
+    return {
+      ...currentThemeData,
+      text_main,
+      text_light,
+      sobre_accent,
+      esquema: esOscuro(currentThemeData.card) ? "dark" : "light",
+      greeting: currentGreeting,
+    };
   }, [userTheme, timeOfDay]);
 
   // EFECTO: Sincronización de Variables CSS con el DOM
@@ -187,6 +262,7 @@ export function AppProvider({ children }) {
     const root = document.documentElement;
     root.setAttribute("data-theme", activeTheme.effect);
     root.setAttribute("data-time", timeOfDay);
+    root.style.colorScheme = activeTheme.esquema;
 
     const props = [
       "navy",
@@ -197,19 +273,20 @@ export function AppProvider({ children }) {
       "text-main",
       "text-light",
       "border",
+      "sobre-accent",
     ];
     props.forEach((p) => {
       const key = p.replace("-", "_");
       root.style.setProperty(`--color-jw-${p}`, activeTheme[key]);
     });
 
-    localStorage.setItem("app_theme", userTheme);
+    guardarLocal("app_theme", userTheme);
   }, [userTheme, activeTheme, timeOfDay]);
 
   // EFECTO: Gestión de tamaño de fuente
   useLayoutEffect(() => {
     document.documentElement.setAttribute("data-font-size", fontSize);
-    localStorage.setItem("app_font_size", fontSize);
+    guardarLocal("app_font_size", fontSize);
   }, [fontSize]);
 
   // Bucle de actualización de reloj cada minuto

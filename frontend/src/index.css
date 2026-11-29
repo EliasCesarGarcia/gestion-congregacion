@@ -4,19 +4,23 @@
  * DESCRIPCIÓN: Estilos globales de la aplicación (Tailwind v4).
  *
  * Qué hay acá:
- *  1. Tailwind y colores base (@theme). AppContext.jsx reemplaza estos
- *     colores en <html> según el tema y la hora; no cambiar los nombres.
- *  2. Base: html, body, #root.
- *  3. Tamaño de letra (data-font-size en <html>).
- *  4. Utilidades propias: scrollbar, animación del logo del menú, slider.
+ *  1. Tailwind, colores base (@theme) y TOKENS DE DISEÑO (colores derivados,
+ *     radios, sombras, movimiento). AppContext.jsx reemplaza los colores base
+ *     en <html> según el tema y la hora; no cambiar los nombres.
+ *  2. Base: html, body, #root, foco con teclado y textos.
+ *  3. Tamaño de letra (data-font-size en <html>), en porcentaje.
+ *  4. Utilidades propias: scrollbar, animación del logo del menú, slider,
+ *     material translúcido (vidrio).
  *  5. Fondos con parallax por tema y horario.
  *  6. Menús: degradados, selección heredada y encabezados.
  *  7. Desenfoque del contenido cuando hay un menú abierto.
+ *  8. Accesibilidad: movimiento reducido y transparencia reducida.
  *
  * El menú lateral tiene su propio archivo: styles/menuLateral.css.
  *
- * FASE 1 del refactor de estilos: limpieza sin cambio visual. Las reglas
- * marcadas "PENDIENTE" se revisan en las Fases 2 a 4.
+ * FASE 1 (hecha): limpieza sin cambio visual.
+ * FASE 2 (este archivo): tokens y estilo "Apple". Las reglas marcadas
+ * "PENDIENTE" se revisan en las Fases 3 y 4.
  */
 
 @import "tailwindcss";
@@ -33,6 +37,77 @@
   --color-jw-border: #d1d1d1;
   --color-jw-text-main: #1a1a1a;
   --color-jw-text-light: #ffffff;
+  /* Texto legible sobre el color de acento (AppContext lo recalcula) */
+  --color-jw-sobre-accent: #ffffff;
+}
+
+/* ==========================================================
+   1B. TOKENS DE DISEÑO (Fase 2)
+   Se calculan a partir de los colores del tema activo, así que siguen
+   solos al tema y al horario. Ningún texto, borde ni foco nuevo debe
+   usar un color fijo: se usan estos nombres.
+   Ejemplos de uso en Tailwind:
+     bg-jw-fondo-campo  text-jw-texto-suave  border-jw-borde-suave
+     rounded-tarjeta    shadow-tarjeta       ease-apple
+   `static` = Tailwind los escribe siempre, aunque ninguna clase los use
+   todavía (hace falta porque este archivo también los usa con var()).
+   ========================================================== */
+@theme static {
+  /* --- Colores derivados --- */
+  /* Fondo de campos y cajas hundidas dentro de una tarjeta */
+  --color-jw-fondo-campo: color-mix(
+    in srgb,
+    var(--color-jw-card) 94%,
+    var(--color-jw-text-main)
+  );
+  /* Fondo al pasar el puntero o tocar una fila */
+  --color-jw-fondo-hover: color-mix(
+    in srgb,
+    var(--color-jw-card) 90%,
+    var(--color-jw-text-main)
+  );
+  /* Texto secundario y texto tenue: reemplazan a "opacity-70 / opacity-60",
+     que bajan también el contraste del fondo de la tarjeta. */
+  --color-jw-texto-suave: color-mix(
+    in srgb,
+    var(--color-jw-text-main) 78%,
+    var(--color-jw-card)
+  );
+  --color-jw-texto-tenue: color-mix(
+    in srgb,
+    var(--color-jw-text-main) 62%,
+    var(--color-jw-card)
+  );
+  /* Borde fino tipo Apple: suave pero visible en cualquier tema */
+  --color-jw-borde-suave: color-mix(
+    in srgb,
+    var(--color-jw-border) 70%,
+    transparent
+  );
+  /* Anillo de foco del teclado: acento oscurecido/aclarado hacia el texto */
+  --color-jw-foco: color-mix(
+    in srgb,
+    var(--color-jw-accent) 65%,
+    var(--color-jw-text-main)
+  );
+  /* Velo detrás de ventanas y menús */
+  --color-jw-velo: color-mix(in srgb, #000000 45%, transparent);
+
+  /* --- Radios: control (botón, campo), tarjeta, hoja (ventana) --- */
+  --radius-control: 0.75rem;
+  --radius-tarjeta: 1.25rem;
+  --radius-hoja: 1.75rem;
+
+  /* --- Sombras en dos capas (una cercana, una difusa) --- */
+  --shadow-tarjeta:
+    0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px -4px rgb(0 0 0 / 0.1);
+  --shadow-flotante:
+    0 2px 6px rgb(0 0 0 / 0.08), 0 12px 28px -8px rgb(0 0 0 / 0.22);
+  --shadow-hoja:
+    0 4px 12px rgb(0 0 0 / 0.1), 0 28px 64px -16px rgb(0 0 0 / 0.4);
+
+  /* --- Movimiento: curva suave de Apple --- */
+  --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ==========================================================
@@ -45,6 +120,14 @@ body {
   width: 100%;
   margin: 0;
   padding: 0;
+}
+
+html {
+  /* El celular no agranda textos por su cuenta: manda nuestro ajuste de
+     tamaño de letra (sección 3). */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
@@ -77,28 +160,67 @@ body {
   background-color: transparent !important;
 }
 
+/* Reglas de base con prioridad baja (@layer base): cualquier clase de
+   Tailwind, como "outline-none", las puede reemplazar. */
+@layer base {
+  /* Foco con teclado: anillo claro y consistente en todo el sitio.
+     Solo aparece al navegar con Tab, no al tocar con el mouse o el dedo. */
+  :where(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+    outline: 2px solid var(--color-jw-foco);
+    outline-offset: 2px;
+  }
+
+  /* Evita el zoom de doble toque en controles (más rápido en celular) */
+  :where(a[href], button, input, select, textarea, summary, [role="button"]) {
+    touch-action: manipulation;
+  }
+
+  /* Títulos con las líneas equilibradas (sin una palabra sola al final) */
+  :where(h1, h2, h3) {
+    text-wrap: balance;
+  }
+
+  /* El texto seleccionado toma el color de acento del tema */
+  ::selection {
+    background: color-mix(in srgb, var(--color-jw-accent) 35%, transparent);
+  }
+}
+
 /* ==========================================================
    3. TAMAÑO DE LETRA (Configuración: small, normal, large, extra)
-   Todo lo escrito en rem escala con estos valores.
+   Todo lo escrito en rem escala con estos valores. Van en porcentaje
+   (no en píxeles) para respetar también el tamaño de letra que la persona
+   eligió en su navegador o sistema. Con el navegador en 16 px equivalen a
+   14, 16, 19 y 22 px, igual que antes.
    ========================================================== */
 html[data-font-size="small"] {
-  font-size: 14px;
+  font-size: 87.5%;
 }
 html[data-font-size="normal"] {
-  font-size: 16px;
+  font-size: 100%;
 }
 html[data-font-size="large"] {
-  font-size: 19px;
+  font-size: 118.75%;
 }
 html[data-font-size="extra"] {
-  font-size: 22px;
+  font-size: 137.5%;
 }
 
 /* ==========================================================
    4. UTILIDADES PROPIAS
    ========================================================== */
 
-/* Scrollbar fina (ConfiguracionPage). PENDIENTE (Fase 3): color fijo */
+/* Scrollbar fina (ConfiguracionPage). El color sale del texto del tema,
+   así se ve en temas claros y oscuros. */
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;
 }
@@ -106,7 +228,7 @@ html[data-font-size="extra"] {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #d1d1d1;
+  background: color-mix(in srgb, var(--color-jw-text-main) 30%, transparent);
   border-radius: 10px;
 }
 
@@ -168,6 +290,23 @@ input[type="range"].custom-slider::-moz-range-track {
   height: 4px;
   background: transparent;
   border: none;
+}
+
+/* Material translúcido ("vidrio"): barras, hojas y paneles que dejan ver el
+   fondo desenfocado, como en iOS y macOS. Se usa agregando la clase
+   "material-vidrio" a un contenedor. Sin soporte o con "reducir
+   transparencia" activado, queda sólido (ver sección 8). */
+.material-vidrio {
+  background: color-mix(in srgb, var(--color-jw-card) 72%, transparent);
+  -webkit-backdrop-filter: blur(1.25rem) saturate(1.6);
+  backdrop-filter: blur(1.25rem) saturate(1.6);
+  border: 1px solid var(--color-jw-borde-suave);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .material-vidrio {
+    background: var(--color-jw-card);
+  }
 }
 
 /* ==========================================================
@@ -368,4 +507,36 @@ body.body-freeze #root footer {
   filter: blur(4px) brightness(0.8);
   pointer-events: none;
   transition: all 0.5s ease;
+}
+
+/* ==========================================================
+   8. ACCESIBILIDAD DEL SISTEMA
+   Respeta lo que la persona pidió en su celular o computadora.
+   ========================================================== */
+
+/* "Reducir movimiento": sin parallax, sin giros y sin transiciones largas */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* useParallax.js mueve el fondo con un estilo escrito en el elemento:
+     este !important lo deja quieto. */
+  #parallax-bg {
+    transform: none !important;
+  }
+}
+
+/* "Reducir transparencia": el vidrio pasa a ser un fondo sólido */
+@media (prefers-reduced-transparency: reduce) {
+  .material-vidrio {
+    background: var(--color-jw-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
