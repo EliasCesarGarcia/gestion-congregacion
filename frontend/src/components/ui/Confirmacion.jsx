@@ -103,7 +103,7 @@ function Confirmacion({
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
+        className="absolute inset-0 bg-jw-velo backdrop-blur-sm"
         aria-hidden="true"
         onClick={() => {
           if (!cargando) onCancelar?.();
@@ -115,7 +115,7 @@ function Confirmacion({
         aria-modal="true"
         aria-labelledby="confirmacion-titulo"
         aria-describedby={mensaje ? "confirmacion-mensaje" : undefined}
-        className={`relative w-full ${ancho} max-h-[90vh] overflow-y-auto text-start bg-jw-card text-jw-text-main border border-jw-border rounded-2xl p-6 shadow-xl`}
+        className={`relative w-full ${ancho} max-h-[90vh] overflow-y-auto text-start bg-jw-card text-jw-text-main border border-jw-borde-suave rounded-hoja p-6 shadow-hoja`}
       >
         <h2 id="confirmacion-titulo" className="text-base font-semibold">
           {titulo}
@@ -123,7 +123,7 @@ function Confirmacion({
         {mensaje && (
           <p
             id="confirmacion-mensaje"
-            className="mt-2 text-sm opacity-70 break-words"
+            className="mt-2 text-sm text-jw-texto-suave break-words"
           >
             {mensaje}
           </p>
@@ -132,7 +132,7 @@ function Confirmacion({
         {error && (
           <p
             role="alert"
-            className="mt-4 text-sm border border-red-500/50 bg-red-500/10 rounded-xl px-3 py-2 break-words"
+            className="mt-4 text-sm border border-jw-peligro/50 bg-jw-peligro/10 rounded-control px-3 py-2 break-words"
           >
             {error}
           </p>

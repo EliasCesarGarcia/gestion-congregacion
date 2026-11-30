@@ -333,7 +333,7 @@ function CorregirCargo({ fila, rol, onCerrar, onListo }) {
     >
       <div className="space-y-4">
         {vigente && (
-          <p className="rounded-xl border border-jw-border px-3 py-2 text-xs text-jw-text-main opacity-70">
+          <p className="rounded-xl border border-jw-border px-3 py-2 text-xs text-jw-texto-suave">
             {t(
               "car_corr_vigente",
               "Este período está vigente: solo se corrige el inicio. La fecha y los datos de fin se cargan cuando el cargo se cierra.",
@@ -346,7 +346,7 @@ function CorregirCargo({ fila, rol, onCerrar, onListo }) {
               después el fin; en pantallas anchas cada fila une un campo de
               inicio con su par de fin, así quedan alineados. */}
           <p
-            className={`min-w-0 text-xs font-medium text-jw-text-main opacity-70 ${POS_INI[0]}`}
+            className={`min-w-0 text-xs font-medium text-jw-texto-suave ${POS_INI[0]}`}
           >
             {t("car_corr_inicio", "Inicio del cargo")}
           </p>
@@ -407,17 +407,17 @@ function CorregirCargo({ fila, rol, onCerrar, onListo }) {
 
           {/* Columna del fin (en un cargo vigente no hay nada que corregir) */}
           <p
-            className={`min-w-0 text-xs font-medium text-jw-text-main opacity-70 ${POS_FIN[0]}`}
+            className={`min-w-0 text-xs font-medium text-jw-texto-suave ${POS_FIN[0]}`}
           >
             {t("car_corr_fin", "Fin del cargo")}
           </p>
           {vigente ? (
             <div className={`min-w-0 ${POS_FIN[1]}`}>
-              <p className="mb-1 text-xs font-medium text-jw-text-main opacity-70">
+              <p className="mb-1 text-xs font-medium text-jw-texto-suave">
                 {t("per_h_hasta", "Hasta")}
               </p>
               <div
-                className="rounded-xl border border-jw-border bg-jw-body px-3 py-2 text-sm text-jw-text-main opacity-70"
+                className="rounded-xl border border-jw-border bg-jw-fondo-campo px-3 py-2 text-sm text-jw-texto-suave"
                 aria-hidden="true"
               >
                 —
@@ -489,7 +489,7 @@ function CorregirCargo({ fila, rol, onCerrar, onListo }) {
 
         {cargandoDatos && (
           <div
-            className="flex items-center gap-2 text-sm text-jw-text-main opacity-70"
+            className="flex items-center gap-2 text-sm text-jw-texto-suave"
             role="status"
           >
             <Loader2 className="h-4 w-4 animate-spin text-jw-accent" />

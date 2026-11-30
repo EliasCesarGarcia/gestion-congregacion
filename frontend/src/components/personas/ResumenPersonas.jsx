@@ -4,9 +4,24 @@
  * DESCRIPCIÓN: Números de la congregación (en alta, activos, inactivos, de
  * baja) y cuántas personas hay por situación. Cada número es un atajo: al
  * tocarlo se aplica ese filtro a la lista.
+ *
+ * DISEÑO (P4): todos los botones llevan fondo SÓLIDO (antes eran transparentes
+ * y sobre la foto del tema no se leían). Estados al estilo Apple / Material:
+ *  - hover: el botón se tiñe con el acento del tema, se eleva un poco y marca
+ *    el borde (tokens jw-hover y jw-foco);
+ *  - presionado: un tono más fuerte y un leve achique;
+ *  - elegido (aria-pressed): los mosaicos usan el fondo de selección con un
+ *    anillo de color; los botones por situación se rellenan con el color del
+ *    tema y el contador queda a la derecha.
+ * Sin opacity-*: los textos secundarios usan jw-texto-suave.
  */
 
 import { useTranslation } from "react-i18next";
+import Aviso from "../ui/Aviso";
+import Etiqueta from "../ui/Etiqueta";
+
+const FOCO =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jw-foco";
 
 function Mosaico({ etiqueta, valor, activo, onClick }) {
   return (
@@ -14,14 +29,18 @@ function Mosaico({ etiqueta, valor, activo, onClick }) {
       type="button"
       aria-pressed={activo}
       onClick={onClick}
-      className={`text-start bg-jw-card border rounded-2xl p-4 transition active:scale-[0.98] ${
-        activo ? "border-jw-accent" : "border-jw-border hover:bg-jw-accent/10"
+      className={`text-start rounded-tarjeta border p-4 shadow-tarjeta transition duration-200 ease-apple hover:-translate-y-0.5 hover:shadow-flotante active:translate-y-0 active:scale-[0.98] ${FOCO} ${
+        activo
+          ? "bg-jw-seleccion border-jw-foco ring-2 ring-jw-foco/50"
+          : "bg-jw-card border-jw-borde-suave hover:bg-jw-hover hover:border-jw-foco/60 active:bg-jw-presionado"
       }`}
     >
-      <span className="block text-2xl font-semibold text-jw-text-main">
+      <span className="block text-2xl font-semibold text-jw-text-main tabular-nums">
         {valor}
       </span>
-      <span className="block text-xs text-jw-text-main opacity-70 mt-1">
+      <span
+        className={`block text-xs mt-1 ${activo ? "font-semibold text-jw-text-main" : "text-jw-texto-suave"}`}
+      >
         {etiqueta}
       </span>
     </button>
@@ -33,9 +52,9 @@ function ResumenPersonas({ conteos, error, filtros, onFiltro }) {
 
   if (error) {
     return (
-      <p className="text-sm text-jw-text-main border border-red-500/50 bg-red-500/10 rounded-xl px-3 py-2">
+      <Aviso tono="error">
         {t("per_error_conteos", "No se pudieron cargar los números.")}
-      </p>
+      </Aviso>
     );
   }
 
@@ -49,7 +68,7 @@ function ResumenPersonas({ conteos, error, filtros, onFiltro }) {
         {[0, 1, 2, 3].map((i) => (
           <div
             key={i}
-            className="h-20 rounded-2xl bg-jw-card border border-jw-border"
+            className="h-20 rounded-tarjeta bg-jw-card border border-jw-borde-suave"
           />
         ))}
       </div>
@@ -91,10 +110,10 @@ function ResumenPersonas({ conteos, error, filtros, onFiltro }) {
       </div>
 
       {conteos.sin_condicion > 0 && (
-        <p className="text-xs text-jw-text-main opacity-70">
+        <Etiqueta>
           {t("per_sin_condicion", "Sin condición cargada")}:{" "}
           {conteos.sin_condicion}
-        </p>
+        </Etiqueta>
       )}
 
       {situaciones.length > 0 && (
@@ -112,13 +131,22 @@ function ResumenPersonas({ conteos, error, filtros, onFiltro }) {
                     ? onFiltro({ [clave]: "" })
                     : onFiltro({ estado: "ALTA", [clave]: s.valor })
                 }
-                className={`text-xs border rounded-full px-3 py-1 text-jw-text-main transition ${
+                className={`inline-flex items-center gap-2 text-xs font-medium border rounded-full ps-3 pe-1.5 py-1.5 transition duration-200 ease-apple active:scale-[0.97] ${FOCO} ${
                   activo
-                    ? "border-jw-accent bg-jw-accent/20"
-                    : "border-jw-border hover:bg-jw-accent/10"
+                    ? "bg-jw-navy text-jw-text-light border-transparent shadow-tarjeta hover:brightness-110"
+                    : "bg-jw-card text-jw-text-main border-jw-border hover:bg-jw-hover hover:border-jw-foco/60 hover:-translate-y-px hover:shadow-tarjeta active:bg-jw-presionado"
                 }`}
               >
-                {s.valor} <span className="opacity-60">{s.total}</span>
+                {s.valor}
+                <span
+                  className={`min-w-6 rounded-full px-1.5 py-0.5 text-center tabular-nums ${
+                    activo
+                      ? "bg-jw-text-light/25"
+                      : "bg-jw-fondo-campo text-jw-texto-suave"
+                  }`}
+                >
+                  {s.total}
+                </span>
               </button>
             );
           })}

@@ -18,6 +18,7 @@
 .menu-lateral {
   --menu-desplazamiento: -100%;
   --menu-giro: 3deg;
+  --menu-empuje: 0.1875rem; /* cuánto se corre el texto al pasar el puntero */
 
   position: fixed;
   inset-block-start: 0;
@@ -57,6 +58,7 @@
 html[dir="rtl"] .menu-lateral {
   --menu-desplazamiento: 100%;
   --menu-giro: -3deg;
+  --menu-empuje: -0.1875rem;
 }
 
 .menu-lateral[data-open="true"] {
@@ -151,29 +153,68 @@ html:has(body.body-freeze) {
   transition: background-color 0.2s ease;
 }
 
+/* Hover: fondo sólido tintado con el acento del tema (--color-jw-hover),
+   una barra de color que aparece al inicio y el texto que se corre un poco.
+   Presionado: un tono más fuerte. Ver los tokens en index.css. */
 .menu-item:hover {
-  background: color-mix(in srgb, var(--color-jw-text-main) 7%, transparent);
+  background: var(--color-jw-hover);
+}
+
+.menu-item:active {
+  background: var(--color-jw-presionado);
 }
 
 .menu-item:focus-visible {
-  outline: 2px solid var(--color-jw-accent);
+  outline: 2px solid var(--color-jw-foco);
   outline-offset: -2px;
 }
 
-/* Página actual: fondo suave y una marca de color al inicio */
-.menu-item--activo {
-  font-weight: 600;
-  background: color-mix(in srgb, var(--color-jw-text-main) 11%, transparent);
-}
-
-.menu-item--activo::before {
+/* Barra de color al inicio: oculta, a medias con el hover, completa si es la
+   página actual. Mezcla el acento con el texto del tema para tener contraste. */
+.menu-item::before {
   content: "";
   position: absolute;
-  inset-block: 0.625rem;
+  inset-block: 0.5rem;
   inset-inline-start: 0.25rem;
-  inline-size: 0.1875rem;
+  inline-size: 0.25rem;
   border-radius: 999px;
-  background: var(--color-jw-accent);
+  background: color-mix(
+    in srgb,
+    var(--color-jw-accent) 30%,
+    var(--color-jw-text-main)
+  );
+  opacity: 0;
+  transform: scaleY(0.3);
+  transition:
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.2s ease;
+}
+
+.menu-item:hover::before,
+.menu-item:focus-visible::before {
+  opacity: 0.75;
+  transform: scaleY(0.55);
+}
+
+.menu-item:hover .menu-texto {
+  transform: translateX(var(--menu-empuje));
+}
+
+/* Página actual: fondo de selección (acento del tema), peso 600 y la barra
+   completa al inicio. */
+.menu-item--activo {
+  font-weight: 600;
+  background: var(--color-jw-seleccion);
+}
+
+.menu-item--activo:hover {
+  background: var(--color-jw-presionado);
+}
+
+.menu-item--activo::before,
+.menu-item--activo:hover::before {
+  opacity: 1;
+  transform: scaleY(1);
 }
 
 /* Grupo cerrado que contiene la página actual */
@@ -181,13 +222,14 @@ html:has(body.body-freeze) {
   font-weight: 600;
 }
 .menu-item--grupo-activo[aria-expanded="false"] {
-  background: color-mix(in srgb, var(--color-jw-text-main) 7%, transparent);
+  background: var(--color-jw-hover);
 }
 
 .menu-texto {
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ---------- Íconos ---------- */
@@ -270,7 +312,7 @@ html:has(body.body-freeze) {
   font-weight: 500;
   letter-spacing: 0.08em;
   text-align: start;
-  color: color-mix(in srgb, var(--color-jw-text-main) 65%, transparent);
+  color: var(--color-jw-texto-suave);
 }
 
 /* ==========================================================
@@ -282,8 +324,14 @@ html:has(body.body-freeze) {
   .menu-subgrupo,
   .menu-chevron,
   .menu-icono,
-  .menu-item {
+  .menu-texto,
+  .menu-item,
+  .menu-item::before {
     transition: none;
+  }
+
+  .menu-item:hover .menu-texto {
+    transform: none;
   }
 
   .menu-item:hover .menu-icono {

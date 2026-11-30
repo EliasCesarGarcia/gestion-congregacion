@@ -332,7 +332,7 @@ function FormularioPersona({
                 ? `${t("per_grupo", "Grupo")} ${actuales.grupo}`
                 : t("per_sin_grupo", "Sin grupo")}
             </p>
-            <p className="text-xs text-jw-text-main opacity-60 mt-2">
+            <p className="text-xs text-jw-texto-suave mt-2">
               {t(
                 "per_ayuda_sit_lectura",
                 "La situación y el grupo no se editan acá: cambian con fecha y quedan en el historial.",

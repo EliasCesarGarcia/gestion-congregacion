@@ -16,6 +16,11 @@
  *    que listas desplegables, barras de scroll y teclado nativo combinen.
  *  - Lectura y escritura segura de localStorage (modo privado o bloqueado).
  *
+ * P0 (solo desarrollo): simulador de horario para probar mañana, tarde y noche
+ * sin esperar. Abrir el sitio con ?hora=manana, ?hora=tarde o ?hora=noche (se
+ * recuerda hasta que se use ?hora=auto). En producción no hace nada: Vite quita
+ * ese código al compilar (import.meta.env.DEV es falso).
+ *
  * PASO 4: nuevo token --color-jw-peligro (rojo legible sobre la tarjeta de
  * cada tema; lo usan Boton, Campo y el menú de perfil).
  *
@@ -94,6 +99,31 @@ const guardarLocal = (clave, valor) => {
     localStorage.setItem(clave, valor);
   } catch {
     /* sin almacenamiento: la preferencia vale solo para esta visita */
+  }
+};
+
+// --- SIMULADOR DE HORARIO (solo desarrollo) ---
+// ?hora=manana | tarde | noche fuerza el horario; ?hora=auto lo vuelve a la
+// hora real. Se guarda en localStorage para que siga al navegar por la app.
+const HORARIOS_SIMULABLES = ["manana", "tarde", "noche"];
+const CLAVE_HORA_SIMULADA = "dev_hora_simulada";
+
+const leerHorarioSimulado = () => {
+  if (!import.meta.env.DEV) return null;
+  try {
+    const pedido = new URLSearchParams(window.location.search).get("hora");
+    if (pedido === "auto") {
+      localStorage.removeItem(CLAVE_HORA_SIMULADA);
+      return null;
+    }
+    if (HORARIOS_SIMULABLES.includes(pedido)) {
+      localStorage.setItem(CLAVE_HORA_SIMULADA, pedido);
+      return pedido;
+    }
+    const guardado = localStorage.getItem(CLAVE_HORA_SIMULADA);
+    return HORARIOS_SIMULABLES.includes(guardado) ? guardado : null;
+  } catch {
+    return null;
   }
 };
 
@@ -209,7 +239,9 @@ export function AppProvider({ children }) {
     return "noche";
   }, []);
 
-  const timeOfDay = getCurrentTimeOfDay();
+  // Solo en desarrollo puede venir forzado (?hora=...); en producción es null.
+  const [horarioSimulado] = useState(leerHorarioSimulado);
+  const timeOfDay = horarioSimulado ?? getCurrentTimeOfDay();
 
   // CÁLCULO DEL TEMA ACTIVO (Optimizado con useMemo)
   const activeTheme = useMemo(() => {

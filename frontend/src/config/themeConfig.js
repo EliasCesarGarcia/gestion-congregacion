@@ -311,7 +311,7 @@ export const TEMAS = [
         accent: "#d500f9",
         body: "#000000",
         card: "#120024",
-        text_main: "#ea80fc",
+        text_main: "#ffffff", // blanco (antes #ea80fc: magenta saturado sobre violeta)
         text_light: "#ffffff",
         border: "#311b92",
       },
@@ -352,7 +352,7 @@ export const TEMAS = [
         accent: "#81c784",
         body: "#0d1a0e",
         card: "#162e18",
-        text_main: "#a5d6a7",
+        text_main: "#ffffff", // blanco (antes #a5d6a7: verde sobre verde, cansaba la vista)
         text_light: "#ffffff",
         border: "#2e7d32",
       },

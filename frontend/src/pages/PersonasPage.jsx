@@ -13,6 +13,11 @@
  * busca en apellido, nombre y situaciones. Cada cambio de filtro vuelve a la
  * página 1. Si el usuario sigue escribiendo, el pedido anterior se cancela.
  *
+ * DISEÑO (P4): encabezado con EncabezadoPagina (título, total, botones
+ * "Grupos" y "Nueva persona" y selector de congregación del superadmin), avisos
+ * con Aviso y textos sin opacity-* (jw-texto-suave), para que todo se lea sobre
+ * la foto de cualquier tema y horario.
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. Las rutas
  * /api/personas/* devuelven 403 a quien no tenga permiso.
  */
@@ -27,11 +32,14 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Users,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Boton from "../components/ui/Boton";
 import Tarjeta from "../components/ui/Tarjeta";
 import Etiqueta from "../components/ui/Etiqueta";
+import Aviso from "../components/ui/Aviso";
+import EncabezadoPagina from "../components/ui/EncabezadoPagina";
 import { CampoSelect } from "../components/ui/Campo";
 import ResumenPersonas from "../components/personas/ResumenPersonas";
 import { FILTROS_VACIOS, ROLES } from "../config/personasConfig";
@@ -195,7 +203,9 @@ function PersonasPage() {
   if (!permisos.cargado) {
     return (
       <div className="flex justify-center py-16" role="status">
-        <Loader2 className="w-6 h-6 animate-spin text-jw-accent" />
+        <Tarjeta className="w-fit">
+          <Loader2 className="w-6 h-6 animate-spin text-jw-foco" />
+        </Tarjeta>
       </div>
     );
   }
@@ -241,21 +251,50 @@ function PersonasPage() {
   );
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-jw-text-main">
-            {t("per_titulo", "Personas")}
-          </h1>
-          {!cargando && !resultado.error && (
-            <span className="text-sm text-jw-text-main opacity-70">
-              {resultado.total} {t("per_personas", "personas")}
-            </span>
-          )}
-        </div>
-
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 text-start">
+      <EncabezadoPagina
+        icono={Users}
+        titulo={t("per_titulo", "Personas")}
+        descripcion={
+          !cargando && !resultado.error
+            ? `${resultado.total} ${t("per_personas", "personas")}`
+            : t(
+                "per_desc",
+                "Lista, búsqueda y datos de las personas de la congregación.",
+              )
+        }
+        acciones={
+          <>
+            <Boton
+              variante="suave"
+              icono={LayoutGrid}
+              onClick={() =>
+                navigate(
+                  esSuper && congregacionId
+                    ? `/personas/grupos?congregacion=${encodeURIComponent(congregacionId)}`
+                    : "/personas/grupos",
+                )
+              }
+            >
+              {t("per_h_grupos", "Grupos")}
+            </Boton>
+            <Boton
+              icono={Plus}
+              onClick={() =>
+                navigate(
+                  esSuper && congregacionId
+                    ? `/personas/nueva?congregacion=${encodeURIComponent(congregacionId)}`
+                    : "/personas/nueva",
+                )
+              }
+            >
+              {t("per_nueva", "Nueva persona")}
+            </Boton>
+          </>
+        }
+      >
         {esSuper && (
-          <div className="w-full sm:w-72">
+          <div className="mx-auto w-full max-w-sm">
             <CampoSelect
               id="per-congregacion"
               label={t("per_congregacion", "Congregación")}
@@ -284,7 +323,7 @@ function PersonasPage() {
             </CampoSelect>
           </div>
         )}
-      </div>
+      </EncabezadoPagina>
 
       <ResumenPersonas
         conteos={conteos.datos}
@@ -298,9 +337,8 @@ function PersonasPage() {
         <div className="flex flex-wrap gap-2">
           <div className="relative flex-1 min-w-[200px]">
             <Search
-              size={16}
               aria-hidden="true"
-              className="absolute start-3 top-1/2 -translate-y-1/2 text-jw-text-main opacity-50"
+              className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-jw-texto-tenue"
             />
             <input
               type="search"
@@ -311,7 +349,7 @@ function PersonasPage() {
                 "Buscar por apellido, nombre o situación",
               )}
               aria-label={t("per_buscar", "Buscar personas")}
-              className="w-full bg-jw-body text-jw-text-main border border-jw-border rounded-xl ps-9 pe-3 py-2 text-sm outline-none focus:border-jw-accent transition-colors"
+              className="w-full bg-jw-fondo-campo text-jw-text-main border border-jw-border rounded-control ps-9 pe-3 py-2 text-sm outline-none focus:border-jw-accent focus:ring-2 focus:ring-jw-foco/40 transition-colors"
             />
           </div>
           <Boton
@@ -328,31 +366,6 @@ function PersonasPage() {
               {t("per_limpiar", "Limpiar")}
             </Boton>
           )}
-          <Boton
-            variante="suave"
-            icono={LayoutGrid}
-            onClick={() =>
-              navigate(
-                esSuper && congregacionId
-                  ? `/personas/grupos?congregacion=${encodeURIComponent(congregacionId)}`
-                  : "/personas/grupos",
-              )
-            }
-          >
-            {t("per_h_grupos", "Grupos")}
-          </Boton>
-          <Boton
-            icono={Plus}
-            onClick={() =>
-              navigate(
-                esSuper && congregacionId
-                  ? `/personas/nueva?congregacion=${encodeURIComponent(congregacionId)}`
-                  : "/personas/nueva",
-              )
-            }
-          >
-            {t("per_nueva", "Nueva persona")}
-          </Boton>
         </div>
 
         {verFiltros && (
@@ -422,13 +435,11 @@ function PersonasPage() {
         )}
 
         {!cargando && resultado.error && (
-          <p className="text-sm text-jw-text-main border border-red-500/50 bg-red-500/10 rounded-xl px-3 py-2">
-            {resultado.error}
-          </p>
+          <Aviso tono="error">{resultado.error}</Aviso>
         )}
 
         {!cargando && !resultado.error && resultado.personas.length === 0 && (
-          <p className="text-sm text-jw-text-main opacity-70 py-4 text-center">
+          <p className="text-sm text-jw-texto-suave py-4 text-center">
             {t(
               "per_sin_resultados",
               "No hay personas que coincidan con la búsqueda.",
@@ -438,16 +449,16 @@ function PersonasPage() {
 
         {/* Lista */}
         {!cargando && !resultado.error && resultado.personas.length > 0 && (
-          <ul className="divide-y divide-jw-border">
+          <ul className="divide-y divide-jw-borde-suave">
             {resultado.personas.map((p) => {
               const deBaja = p.estado === "BAJA";
               const rol = ROLES[p.rol_app];
               return (
                 <li
                   key={p.id}
-                  className={`flex items-center gap-3 py-3 ${deBaja ? "opacity-70" : ""}`}
+                  className="flex items-center gap-3 py-3"
                 >
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-jw-body border border-jw-border flex items-center justify-center text-xs text-jw-text-main shrink-0">
+                  <div className="w-10 h-10 rounded-full overflow-hidden bg-jw-fondo-campo border border-jw-border flex items-center justify-center text-xs font-medium text-jw-text-main shrink-0">
                     {p.foto_url ? (
                       <img
                         src={p.foto_url}
@@ -463,7 +474,7 @@ function PersonasPage() {
                   <div className="min-w-0 flex-1">
                     <Link
                       to={`/personas/${p.id}`}
-                      className="block text-sm font-medium text-jw-text-main truncate hover:underline"
+                      className={`block text-sm font-medium truncate hover:underline ${deBaja ? "text-jw-texto-suave" : "text-jw-text-main"}`}
                     >
                       {p.apellido} {p.nombre}
                     </Link>
@@ -488,7 +499,7 @@ function PersonasPage() {
                   </div>
 
                   {p.grupo != null && (
-                    <span className="text-xs text-jw-text-main opacity-60 shrink-0">
+                    <span className="text-xs text-jw-texto-suave shrink-0">
                       {t("per_grupo", "Grupo")} {p.grupo}
                     </span>
                   )}
@@ -508,7 +519,7 @@ function PersonasPage() {
             >
               {t("per_anterior", "Anterior")}
             </Boton>
-            <span className="text-xs text-jw-text-main opacity-70">
+            <span className="text-xs text-jw-texto-suave">
               {t("per_pagina", "Página")} {pagina} / {totalPaginas}
             </span>
             <Boton

@@ -29,7 +29,7 @@ function Fecha({ valor }) {
   const { t } = useTranslation();
   if (!valor) {
     return (
-      <span className="italic opacity-60">{t("per_sin_fecha", "Sin fecha")}</span>
+      <span className="text-jw-texto-suave">{t("per_sin_fecha", "Sin fecha")}</span>
     );
   }
   return (
@@ -53,7 +53,7 @@ function Duracion({ desde, hasta, vigente }) {
     <span>
       {texto}
       {vigente && (
-        <span className="block text-xs opacity-60">
+        <span className="block text-xs text-jw-texto-suave">
           {t("per_hasta_hoy", "hasta hoy")}
         </span>
       )}
@@ -80,7 +80,7 @@ function Detalles({ lineas }) {
       {lineas.map((linea, i) => (
         <p key={i} className="break-words">
           {typeof linea === "string" ? (
-            <span className="opacity-60">{linea}</span>
+            <span className="text-jw-texto-suave">{linea}</span>
           ) : (
             <LineaRotulada rotulo={linea.rotulo} dosPuntos={linea.dosPuntos}>
               {linea.valor}
@@ -96,7 +96,7 @@ function Detalles({ lineas }) {
 function Dato({ rotulo, children, className = "" }) {
   return (
     <div className={className}>
-      <dt className="text-xs text-jw-text-main opacity-60">{rotulo}</dt>
+      <dt className="text-xs text-jw-texto-suave">{rotulo}</dt>
       <dd className="text-sm text-jw-text-main">{children}</dd>
     </div>
   );
@@ -108,14 +108,14 @@ function Dato({ rotulo, children, className = "" }) {
  */
 function Tabla({ titulo, cabeceras, filas, vacio }) {
   const { t } = useTranslation();
-  const th = "py-2 pe-4 text-start text-xs font-medium whitespace-nowrap opacity-60";
+  const th = "py-2 pe-4 text-start text-xs font-medium whitespace-nowrap text-jw-texto-suave";
 
   return (
     <Tarjeta>
       <TituloSeccion>{titulo}</TituloSeccion>
 
       {filas.length === 0 ? (
-        <p className="mt-3 text-sm text-jw-text-main opacity-60">{vacio}</p>
+        <p className="mt-3 text-sm text-jw-texto-suave">{vacio}</p>
       ) : (
         <>
           {/* Pantallas anchas: tabla de columnas fijas */}
@@ -142,12 +142,12 @@ function Tabla({ titulo, cabeceras, filas, vacio }) {
                 <th scope="col" className={th}>
                   {t("per_h_duracion", "Duración")}
                 </th>
-                <th scope="col" className="py-2 text-start text-xs font-medium whitespace-nowrap opacity-60">
+                <th scope="col" className="py-2 text-start text-xs font-medium whitespace-nowrap text-jw-texto-suave">
                   {t("per_h_vigencia", "Vigencia")}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-jw-border">
+            <tbody className="divide-y divide-jw-borde-suave">
               {filas.map((f) => (
                 <tr key={f.clave} className="align-top">
                   <td className="py-3 pe-4 text-start break-words">
@@ -172,7 +172,7 @@ function Tabla({ titulo, cabeceras, filas, vacio }) {
           </table>
 
           {/* Celular y tableta: una tarjeta por fila */}
-          <ul className="sm:hidden mt-1 divide-y divide-jw-border text-start">
+          <ul className="sm:hidden mt-1 divide-y divide-jw-borde-suave text-start">
             {filas.map((f) => (
               <li key={f.clave} className="py-3">
                 <div className="flex items-start justify-between gap-3">

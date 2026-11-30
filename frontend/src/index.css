@@ -101,6 +101,29 @@
   /* Velo detrás de ventanas y menús */
   --color-jw-velo: color-mix(in srgb, #000000 45%, transparent);
 
+  /* --- Estados de interacción (capas de estado, como Material y Fluent) ---
+     Son colores SÓLIDOS: el de la tarjeta tintado con el acento del tema y
+     un poco del color de texto, así se notan en cualquier tema y horario
+     (claro u oscuro) sin dejar pasar la foto de fondo.
+       hover       al pasar el puntero por encima
+       presionado  mientras se toca o se hace clic
+       seleccion   opción activa o filtro elegido */
+  --color-jw-hover: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-jw-card) 80%, var(--color-jw-accent)) 92%,
+    var(--color-jw-text-main)
+  );
+  --color-jw-presionado: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-jw-card) 68%, var(--color-jw-accent)) 88%,
+    var(--color-jw-text-main)
+  );
+  --color-jw-seleccion: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--color-jw-card) 72%, var(--color-jw-accent)) 90%,
+    var(--color-jw-text-main)
+  );
+
   /* --- Radios: control (botón, campo), tarjeta, hoja (ventana) --- */
   --radius-control: 0.75rem;
   --radius-tarjeta: 1.25rem;
@@ -383,54 +406,14 @@ input[type="range"].custom-slider::-moz-range-track {
    6. MENÚS
    ========================================================== */
 
-/* Degradado de la barra superior y del desplegable de perfil.
-   PENDIENTE (Fase 3): busca elementos por el TEXTO de su clase, y el
-   desplegable de perfil de Navbar.jsx depende de esto (por eso conserva
-   "absolute right-0 top-full" / "absolute left-0 top-full"). */
-.bg-gradient-to-b.from-jw-navy,
-[class*="fixed left-1 top-1.5"],
-[class*="fixed"][class*="top-1.5"][class*="right-1"],
-[class*="absolute right-0 top-full"],
-[class*="absolute"][class*="left-0"][class*="top-full"] {
-  --gradient-base: var(--color-jw-navy);
-  background-image: linear-gradient(
-    to bottom,
-    var(--gradient-base) 0%,
-    var(--gradient-base) 60px,
-    color-mix(in srgb, var(--gradient-base), transparent 40%) 110px,
-    color-mix(in srgb, var(--gradient-base), transparent 85%) 160px,
-    transparent 220px
-  ) !important;
-  background-repeat: no-repeat;
-  background-position: top;
-  background-size: 100% 220px;
-}
-
-/* Selección del menú anterior (solo la versión RTL sobrevivía).
-   PENDIENTE (Fase 3): comprobar si algo todavía usa .nav-item-selected */
-html[dir="rtl"] .nav-item-selected {
-  border-left: none !important;
-  border-right: 5px solid var(--color-jw-accent) !important;
-  border-radius: 1rem 0 0 1rem !important;
-}
-
-/* Encabezados de menú (Navbar.jsx): degradado desde el color del tema */
+/* Encabezados de menú (Navbar.jsx): el desplegable de perfil y el menú
+   lateral llevan la misma cabecera, de color SÓLIDO del tema (sin degradado
+   que se mezcle con el cuerpo del menú), con una línea fina debajo. Así se ve
+   igual de limpio y legible en todos los temas y horarios. */
 .menu-header-dynamic {
-  --header-base: var(--color-jw-navy);
-  --header-accent: var(--color-jw-accent);
-
-  background-image: linear-gradient(
-    to bottom,
-    var(--header-base) 0%,
-    color-mix(in srgb, var(--header-base), var(--header-accent) 15%) 40%,
-    color-mix(in srgb, var(--header-base), transparent 30%) 80%,
-    transparent 100%
-  ) !important;
-
-  background-size: 100% 220px;
-  background-repeat: no-repeat;
+  background: var(--color-jw-navy);
   border-bottom: 1px solid
-    color-mix(in srgb, var(--header-accent), transparent 80%);
+    color-mix(in srgb, var(--color-jw-text-light) 18%, transparent);
 }
 
 /* Resplandor de los temas que lo piden (resplandor: true en themeConfig.js;

@@ -18,8 +18,9 @@
  *
  * `dosPuntos` (por defecto true) agrega ":" después del rótulo; se pone en
  * false para rótulos como "Asignado por", "Quitado por", "Alta por".
- * El rótulo toma el color pleno del texto y el dato queda un poco más suave,
- * así que el contenedor NO debe llevar opacidad propia.
+ * El rótulo toma el color pleno del texto y el dato queda un poco más suave
+ * (text-jw-texto-suave, que se calcula con el tema), así que el contenedor NO
+ * debe llevar opacidad propia ni un color propio.
  */
 
 function LineaRotulada({ rotulo, dosPuntos = true, children }) {
@@ -29,7 +30,7 @@ function LineaRotulada({ rotulo, dosPuntos = true, children }) {
         {rotulo}
         {dosPuntos ? ":" : ""}
       </strong>{" "}
-      <span className="opacity-80">{children}</span>
+      <span className="text-jw-texto-suave">{children}</span>
     </>
   );
 }

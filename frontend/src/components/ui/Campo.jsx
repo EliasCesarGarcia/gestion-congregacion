@@ -9,6 +9,8 @@
  *   que NO desaparece al escribir: dice la regla del campo.
  * - Si el campo está mal, el error se ve en rojo ENCIMA de la ayuda (la regla
  *   sigue a la vista) y sin borrar lo ya escrito.
+ * - P4: etiquetas y ayudas usan text-jw-texto-suave (sin opacity-*), campos con
+ *   fondo propio (jw-fondo-campo) y anillo de foco del tema.
  * - Los errores usan --color-jw-peligro (rojo ajustado al tema para que se lea).
  * - `contador`: muestra "largo/máximo" a la derecha (necesita `maxLength`).
  *   En el área de texto está activado por defecto.
@@ -17,7 +19,7 @@
 import { AlertCircle } from "lucide-react";
 
 const CLASE_ENTRADA =
-  "w-full bg-jw-body text-jw-text-main border rounded-xl px-3 py-2 text-sm outline-none transition-colors disabled:opacity-50";
+  "w-full bg-jw-fondo-campo text-jw-text-main border rounded-control px-3 py-2 text-sm outline-none transition-colors focus:ring-2 focus:ring-jw-foco/40 disabled:opacity-50";
 
 function Envoltorio({
   id,
@@ -35,7 +37,7 @@ function Envoltorio({
     <div>
       <label
         htmlFor={id}
-        className="block text-xs font-medium text-jw-text-main opacity-70 mb-1"
+        className="block text-xs font-medium text-jw-texto-suave mb-1"
       >
         {label}
         {obligatorio && (
@@ -65,7 +67,7 @@ function Envoltorio({
           {ayuda ? (
             <p
               id={`${id}-ayuda`}
-              className="text-xs text-jw-text-main opacity-60 min-w-0 break-words"
+              className="text-xs text-jw-texto-suave min-w-0 break-words"
             >
               {ayuda}
             </p>
@@ -77,7 +79,7 @@ function Envoltorio({
               className={`text-xs shrink-0 tabular-nums ${
                 largo >= maximo
                   ? "text-jw-peligro"
-                  : "text-jw-text-main opacity-60"
+                  : "text-jw-texto-suave"
               }`}
               aria-hidden="true"
             >
@@ -91,7 +93,9 @@ function Envoltorio({
 }
 
 const claseBorde = (error) =>
-  error ? "border-jw-peligro" : "border-jw-border focus:border-jw-accent";
+  error
+    ? "border-jw-peligro"
+    : "border-jw-border hover:border-jw-foco/70 focus:border-jw-foco";
 
 // Ids de los textos que describen al campo (error y ayuda, si existen).
 const describedBy = (id, error, ayuda) => {

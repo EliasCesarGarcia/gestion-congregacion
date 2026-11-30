@@ -25,6 +25,11 @@
  * tiempo en el cargo siempre visible. Las tres tarjetas van en columnas en
  * pantallas grandes y apiladas en celular y tableta.
  *
+ * DISEÑO (P4): encabezado con EncabezadoPagina (título, descripción, estado de
+ * la congregación y selector), avisos con Aviso (fondo sólido) y textos sin
+ * opacity-* (jw-texto-suave), para que todo se lea sobre la foto de cualquier
+ * tema y horario.
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. El backend
  * devuelve 403 a quien no sea superadmin.
  */
@@ -33,10 +38,12 @@ import { useContext, useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { Loader2, Phone, Plus } from "lucide-react";
+import { Landmark, Loader2, Phone, Plus } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Boton from "../components/ui/Boton";
 import Etiqueta from "../components/ui/Etiqueta";
+import Aviso from "../components/ui/Aviso";
+import EncabezadoPagina from "../components/ui/EncabezadoPagina";
 import LineaRotulada from "../components/ui/LineaRotulada";
 import CambiarCargos from "../components/personas/CambiarCargos";
 import CargarPeriodoAnterior from "../components/personas/CargarPeriodoAnterior";
@@ -56,9 +63,9 @@ const ORDEN_CARGOS = ["coordinador", "secretario", "servicio"];
 function Bloque({ rotulo, children, className = "" }) {
   return (
     <div
-      className={`rounded-xl border border-jw-border bg-jw-body px-3 py-2 ${className}`}
+      className={`rounded-control border border-jw-borde-suave bg-jw-fondo-campo px-3 py-2 ${className}`}
     >
-      <dt className="text-xs text-jw-text-main opacity-60">{rotulo}</dt>
+      <dt className="text-xs text-jw-texto-suave">{rotulo}</dt>
       <dd className="mt-0.5 text-sm font-medium text-jw-text-main break-words">
         {children}
       </dd>
@@ -67,12 +74,12 @@ function Bloque({ rotulo, children, className = "" }) {
 }
 
 // Una fecha de izquierda a derecha (también en idiomas RTL). Si no se conoce,
-// se ve atenuada y en cursiva.
+// se muestra "Sin fecha" en un tono más suave (sin transparencia).
 function Fecha({ valor }) {
   const { t } = useTranslation();
   if (!valor) {
     return (
-      <span className="italic opacity-60">{t("per_sin_fecha", "Sin fecha")}</span>
+      <span className="text-jw-texto-suave">{t("per_sin_fecha", "Sin fecha")}</span>
     );
   }
   return (
@@ -96,7 +103,7 @@ function TarjetaCargo({ cargo }) {
       {!p ? (
         <div className="space-y-2">
           <Etiqueta tono="aviso">{t("car_vacante", "Vacante")}</Etiqueta>
-          <p className="text-sm text-jw-text-main opacity-70">
+          <p className="text-sm text-jw-texto-suave">
             {t(
               "car_vacante_msg",
               "Este cargo no tiene titular. La congregación no se puede habilitar hasta cubrirlo.",
@@ -141,14 +148,14 @@ function TitularCargo({ titular: p }) {
                 aria-label={`${t("per_llamar", "Llamar")} ${telefono}`}
                 className="inline-flex items-center gap-1.5 underline underline-offset-4 decoration-jw-border hover:decoration-current"
               >
-                <Phone size={14} aria-hidden="true" />
+                <Phone className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 {telefono}
               </a>
             ) : (
               <span dir="ltr">{telefono}</span>
             )
           ) : (
-            <span className="opacity-60">
+            <span className="text-jw-texto-suave">
               {t("car_sin_contacto", "Sin contacto cargado")}
             </span>
           )}
@@ -169,7 +176,7 @@ function TitularCargo({ titular: p }) {
           {tiempo ? (
             <>
               {tiempo}
-              <span className="block text-xs font-normal opacity-60">
+              <span className="block text-xs font-normal text-jw-texto-suave">
                 {t("per_hasta_hoy", "hasta hoy")}
               </span>
             </>
@@ -282,7 +289,9 @@ function CargosPage() {
   if (!permisos.cargado) {
     return (
       <div className="flex justify-center py-16" role="status">
-        <Loader2 className="w-6 h-6 animate-spin text-jw-accent" />
+        <Tarjeta className="w-fit">
+          <Loader2 className="w-6 h-6 animate-spin text-jw-foco" />
+        </Tarjeta>
       </div>
     );
   }
@@ -308,30 +317,25 @@ function CargosPage() {
   const completos = !!data?.completos;
 
   return (
-    <div className="max-w-5xl mx-auto p-6 space-y-6 text-start">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold text-jw-text-main">
-            {t("car_titulo", "Cargos de la congregación")}
-          </h1>
-          <p className="text-sm text-jw-text-main opacity-70 mt-1">
-            {t(
-              "car_subtitulo",
-              "Coordinador, secretario y servicio. Una congregación solo se habilita con los tres cubiertos.",
-            )}
-          </p>
-          {elegida && (
-            <div className="mt-2">
-              <Etiqueta tono={elegida.activa ? "ok" : "neutro"}>
-                {elegida.activa
-                  ? t("cong_estado_habil", "Habilitada")
-                  : t("cong_estado_deshab", "Deshabilitada")}
-              </Etiqueta>
-            </div>
-          )}
-        </div>
-
-        <div className="w-full sm:w-72">
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 text-start">
+      <EncabezadoPagina
+        icono={Landmark}
+        titulo={t("car_titulo", "Cargos de la congregación")}
+        descripcion={t(
+          "car_subtitulo",
+          "Coordinador, secretario y servicio. Una congregación solo se habilita con los tres cubiertos.",
+        )}
+      >
+        {elegida && (
+          <div className="flex justify-center">
+            <Etiqueta tono={elegida.activa ? "ok" : "neutro"}>
+              {elegida.activa
+                ? t("cong_estado_habil", "Habilitada")
+                : t("cong_estado_deshab", "Deshabilitada")}
+            </Etiqueta>
+          </div>
+        )}
+        <div className="mx-auto w-full max-w-sm">
           <CampoSelect
             id="car-congregacion"
             label={t("per_congregacion", "Congregación")}
@@ -363,54 +367,37 @@ function CargosPage() {
             ))}
           </CampoSelect>
         </div>
-      </div>
+      </EncabezadoPagina>
 
       {mensaje && (
-        <p
-          role="status"
-          className="text-sm text-jw-text-main border border-green-600/40 bg-green-600/10 rounded-xl px-3 py-2"
-        >
-          {mensaje}
-        </p>
+        <Aviso tono="ok">{mensaje}</Aviso>
       )}
 
       {cargando && (
         <div className="flex justify-center py-10" role="status">
-          <Loader2 className="w-5 h-5 animate-spin text-jw-accent" />
+          <Tarjeta className="w-fit">
+            <Loader2 className="w-5 h-5 animate-spin text-jw-foco" />
+          </Tarjeta>
         </div>
       )}
 
       {!cargando && datos.error && (
-        <p
-          role="alert"
-          className="text-sm text-jw-text-main border border-red-500/50 bg-red-500/10 rounded-xl px-3 py-2 break-words"
-        >
-          {datos.error}
-        </p>
+        <Aviso tono="error">{datos.error}</Aviso>
       )}
 
       {data && (
         <>
           {completos ? (
-            <p
-              role="status"
-              className="text-sm text-jw-text-main border border-green-600/40 bg-green-600/10 rounded-xl px-3 py-2"
-            >
-              {t(
-                "car_completos",
-                "Los tres cargos están cubiertos.",
-              )}
-            </p>
+            <Aviso tono="ok">
+              {t("car_completos", "Los tres cargos están cubiertos.")}
+            </Aviso>
           ) : (
-            <p
-              role="status"
-              className="text-sm text-jw-text-main border border-amber-500/40 bg-amber-500/10 rounded-xl px-3 py-2"
-            >
+            <Aviso tono="aviso">
               {t(
                 "car_incompletos",
                 "Falta cubrir uno o más cargos. La congregación no se puede habilitar hasta tener coordinador, secretario y servicio.",
               )}
-            </p>
+            </Aviso>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

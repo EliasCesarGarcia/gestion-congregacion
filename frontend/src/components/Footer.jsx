@@ -9,34 +9,42 @@
  * PASO 4 (contraste): sin grises ni blancos fijos. Todos los textos y las
  * líneas separadoras usan text-jw-text-light, que AppContext corrige si el
  * color del tema no se lee sobre el color del encabezado.
+ *
+ * P1 (legibilidad): el fondo ahora es SÓLIDO (antes era translúcido al 65 %,
+ * y la foto del tema se mezclaba con el texto). Los textos pasan de
+ * font-light a font-normal y se quitó la opacidad de los textos chicos
+ * (la opacidad los debilitaba justo donde menos se pueden permitir). Solo los
+ * íconos decorativos conservan algo de transparencia.
+ *
+ * P5 (propiedades lógicas): sin text-left / text-right. Todo el texto va
+ * alineado al inicio (text-start), también en idiomas de derecha a izquierda;
+ * el bloque de ayuda y legales se acomoda al final de la fila con ms-auto.
  */
 
 // --- IMPORTACIONES DE LIBRERÍAS Y COMPONENTES ---
 import React, { useContext } from "react";
 import { AppContext } from "../context/AppContext";
-import { MapPin, Globe, ShieldCheck, Route } from "lucide-react";
+import { MapPin, Globe, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-// NUEVO: Importación para el soporte de traducción de react-i18next
 import { useTranslation } from "react-i18next";
 
 function Footer() {
   // --- 1. CONFIGURACIÓN Y ESTADOS DEL CONTEXTO ---
   const { t, i18n } = useTranslation();
 
-  // ✅ Solo destructuramos 'user' que es lo único que lee el Footer
+  // Solo se lee 'user', que es lo único que usa el Footer
   const { user } = useContext(AppContext);
 
-  // NUEVO: Detección dinámica de dirección (LTR / RTL)
+  // Detección de dirección (LTR / RTL): solo para el atributo dir del <footer>
   const isRtl = i18n.dir
     ? i18n.dir() === "rtl"
     : ["ar", "he"].includes(i18n.language);
 
-  // Renderizado condicional: El footer solo es visible si hay un usuario autenticado
+  // El footer solo es visible si hay un usuario autenticado
   if (!user) return null;
 
   /**
    * Mapea la región de la base de datos a una clave de traducción
-   * Reutilizamos la misma lógica simplificada que se diseñó para el Navbar
    * @param {string} regionName Nombre de la región en la base de datos
    * @returns {string} Clave de traducción
    */
@@ -56,20 +64,20 @@ function Footer() {
   return (
     /**
      * --- CONTENEDOR PRINCIPAL DEL PIE DE PÁGINA ---
-     * style: Sincroniza el color de fondo con el horario (Mañana/Tarde/Noche).
-     * border-t-4: Línea superior decorativa institucional.
-     * px-2 sm:px-6: Alineación horizontal idéntica a la del Navbar para coherencia visual.
+     * bg-jw-navy: fondo SÓLIDO del color del encabezado del tema y horario.
+     * border-t: línea superior decorativa institucional.
+     * px-2 sm:px-6: alineación horizontal idéntica a la del Navbar.
      */
     <footer
       dir={isRtl ? "rtl" : "ltr"}
-      className="bg-jw-navy/65 backdrop-blur-sm w-full border-t border-jw-blue/30 text-jw-text-light py-2 px-2 sm:px-6 mt-auto overflow-hidden transition-colors duration-1000 relative"
+      className="bg-jw-navy w-full border-t border-jw-blue/30 text-jw-text-light py-3 px-2 sm:px-6 mt-auto overflow-hidden transition-colors duration-1000 relative text-start"
     >
       {/* Capa de imagen estática para el Footer */}
       <div className="theme-bg-footer"></div>
 
-      {/* 
-          --- ESTRUCTURA DE MICRODATOS (SEO 2026) --- 
-          itemScope/itemType: Indica a los motores de búsqueda (Google, IAs) que este bloque
+      {/*
+          --- ESTRUCTURA DE MICRODATOS (SEO 2026) ---
+          itemScope/itemType: indica a los motores de búsqueda que este bloque
           contiene información estructurada sobre una Organización.
       */}
       <div
@@ -78,30 +86,24 @@ function Footer() {
         itemType="https://schema.org/Organization"
       >
         {/* --- SECCIÓN IZQUIERDA: IDENTIDAD Y LOCALIZACIÓN --- */}
-        {/* En RTL, alineamos el bloque completo a la derecha (items-end text-right) */}
-        <div
-          className={`flex flex-col ${isRtl ? "items-end text-right" : "items-start text-left"} min-w-0 max-w-full md:flex-1`}
-        >
-          {/* h3 convertido en flexbox con un gap constante para evitar colapsos de texto con el paréntesis */}
-          <h3
-            className={`text-sm font-medium tracking-tight truncate w-full mb-1 flex items-center gap-1.5 ${isRtl ? "justify-start" : ""}`}
-          >
+        <div className="flex flex-col items-start text-start min-w-0 max-w-full md:flex-1">
+          <h3 className="text-sm font-semibold tracking-tight truncate w-full mb-1 flex items-center gap-1.5">
             <span itemProp="name">
               {t("nav_congregation", "Congregación")} {user.congregacion_nombre}
             </span>
-            {/* El uso de <bdi> garantiza que los paréntesis se rendericen de forma correcta en hebreo/árabe */}
-            <span className="opacity-80 text-xs font-light shrink-0">
+            {/* <bdi> garantiza que los paréntesis se vean bien en hebreo/árabe */}
+            <span className="text-xs font-normal shrink-0">
               <bdi>({user.numero_congregacion})</bdi>
             </span>
 
-            {/* NUEVO: separador vertical + circuito (solo si la congregación lo tiene cargado) */}
+            {/* Separador vertical + circuito (solo si la congregación lo tiene cargado) */}
             {user.circuito && String(user.circuito).trim() !== "" && (
               <>
                 <span
                   aria-hidden="true"
-                  className="h-3.5 w-px bg-jw-text-light/30 mx-1.5 shrink-0"
+                  className="h-3.5 w-px bg-jw-text-light/40 mx-1.5 shrink-0"
                 />
-                <span className="opacity-80 text-xs font-light shrink-0">
+                <span className="text-xs font-normal shrink-0">
                   {t("nav_circuit", "Circuito")} <bdi>{user.circuito}</bdi>
                 </span>
               </>
@@ -110,19 +112,18 @@ function Footer() {
 
           <div className="space-y-2 w-full">
             {/* DIRECCIÓN POSTAL SEMÁNTICA (Schema.org) */}
-            {/* El navegador coloca el icono a la derecha de manera nativa en RTL */}
             <address
-              className={`flex items-center gap-2 text-xs opacity-80 font-light italic w-full min-w-0 not-italic ${isRtl ? "text-right" : "text-left"}`}
+              className="flex items-center gap-2 text-xs font-normal not-italic w-full min-w-0 text-start"
               itemProp="address"
               itemScope
               itemType="https://schema.org/PostalAddress"
             >
-              <MapPin className="w-3.5 h-3.5 opacity-60 shrink-0" />
-              {/* flex-1 permite que ocupe el espacio disponible y justify-start alinea a la derecha en RTL */}
-              <p
-                className={`flex flex-wrap items-baseline min-w-0 flex-1 justify-start ${isRtl ? "text-right" : "text-left"}`}
-              >
-                {/* Calle: Texto + Coma (condicional) */}
+              <MapPin
+                className="w-3.5 h-3.5 opacity-70 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="flex flex-wrap items-baseline min-w-0 flex-1 justify-start text-start">
+                {/* Calle: texto + coma (condicional) */}
                 {user.direccion && (
                   <span
                     itemProp="streetAddress"
@@ -134,7 +135,7 @@ function Footer() {
                       : ""}{" "}
                   </span>
                 )}
-                {/* Ciudad: Texto + Coma (condicional) */}
+                {/* Ciudad: texto + coma (condicional) */}
                 {user.ciudad && (
                   <span
                     itemProp="addressLocality"
@@ -146,14 +147,14 @@ function Footer() {
                       : ""}{" "}
                   </span>
                 )}
-                {/* NUEVO: Partido: Texto + Coma (condicional) */}
+                {/* Partido: texto + coma (condicional) */}
                 {user.partido && (
                   <span className="truncate flex-shrink-0">
                     {user.partido}
                     {user.provincia || user.pais ? ",\u00A0" : ""}{" "}
                   </span>
                 )}
-                {/* Provincia: Texto + Coma (condicional) */}{" "}
+                {/* Provincia: texto + coma (condicional) */}{" "}
                 {user.provincia && (
                   <span
                     itemProp="addressRegion"
@@ -172,13 +173,13 @@ function Footer() {
                     {user.pais}
                   </span>
                 )}
-                {/* NUEVO: separador + código postal (solo si la congregación lo tiene cargado) */}
+                {/* Separador + código postal (solo si la congregación lo tiene cargado) */}
                 {user.codigo_postal &&
                   String(user.codigo_postal).trim() !== "" && (
                     <>
                       <span
                         aria-hidden="true"
-                        className="h-3 w-px bg-jw-text-light/30 mx-2 self-center shrink-0"
+                        className="h-3 w-px bg-jw-text-light/40 mx-2 self-center shrink-0"
                       />
                       <span className="shrink-0">
                         {t("nav_postal_code", "CP")}{" "}
@@ -190,14 +191,12 @@ function Footer() {
             </address>
 
             {/* REGIÓN GEOGRÁFICA INTERNA */}
-            {/* El navegador ubica el icono de la región a la derecha automáticamente en RTL */}
-            <div
-              className={`flex items-center gap-2 text-xs text-jw-text-light opacity-80 font-light italic w-full min-w-0 not-italic ${isRtl ? "text-right" : "text-left"}`}
-            >
-              <Globe className="w-3.5 h-3.5 opacity-60 shrink-0" />
-              <p
-                className={`truncate flex-1 uppercase tracking-widest text-[0.65rem] font-normal ${isRtl ? "text-right" : "text-left"}`}
-              >
+            <div className="flex items-center gap-2 text-xs text-jw-text-light font-normal w-full min-w-0 text-start">
+              <Globe
+                className="w-3.5 h-3.5 opacity-70 shrink-0"
+                aria-hidden="true"
+              />
+              <p className="truncate flex-1 uppercase tracking-widest text-[0.7rem] font-medium text-start">
                 {t("nav_region", "Región")}{" "}
                 {user.region
                   ? t(getRegionKey(user.region), user.region)
@@ -208,21 +207,22 @@ function Footer() {
         </div>
 
         {/* --- SECCIÓN DERECHA: ENLACES DE SOPORTE Y LEGAL --- */}
-        {/* En RTL, alineamos este bloque a la izquierda de la pantalla para mantener la simetría */}
-        <div
-          className={`flex flex-col ${isRtl ? "items-start md:items-start text-left" : "items-start md:items-end text-left md:text-right"} gap-2 max-w-full shrink-0 pt-3 sm:pt-0 border-t border-jw-text-light/10 sm:border-none w-full sm:w-auto`}
-        >
+        {/* Texto siempre al inicio; el bloque se acomoda al final de la fila (sm:ms-auto) */}
+        <div className="flex flex-col items-start text-start gap-2 max-w-full shrink-0 pt-3 sm:pt-0 border-t border-jw-text-light/20 sm:border-none w-full sm:w-auto sm:ms-auto">
           {/* Enlace al Centro de Ayuda */}
           <Link
             to="/contacto"
-            className="text-xs opacity-80 hover:opacity-100 transition-opacity font-light flex items-center gap-1.5"
+            className="text-xs font-medium underline-offset-4 hover:underline flex items-center gap-1.5"
           >
-            <ShieldCheck size={14} className="text-jw-text-light" />
+            <ShieldCheck
+              className="w-3.5 h-3.5 text-jw-text-light"
+              aria-hidden="true"
+            />
             {t("nav_help_contact", "Centro de Ayuda y Contacto")}
           </Link>
 
-          {/* Copyright y Atribución Institucional */}
-          <p className="text-[0.6rem] opacity-80 tracking-[0.2em] uppercase font-light">
+          {/* Copyright y atribución institucional */}
+          <p className="text-[0.7rem] tracking-[0.15em] uppercase font-normal">
             © 2026 {t("footer_title", "GESTIÓN LOCAL TEOCRÁTICA")} •{" "}
             <span itemProp="areaServed">
               {t("footer_use", "Uso Institucional")}
@@ -230,7 +230,7 @@ function Footer() {
           </p>
 
           {/* Versión */}
-          <p className="text-[0.6rem] text-jw-text-light opacity-80 tracking-[0.2em] uppercase font-light">
+          <p className="text-[0.7rem] text-jw-text-light tracking-[0.15em] uppercase font-normal">
             S.G. v2.6 •{" "}
             <span itemProp="areaServed">
               {t("footer_terms", "Condiciones de Uso")}

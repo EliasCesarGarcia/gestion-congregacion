@@ -110,9 +110,9 @@ async function cargarAncianos(congregacionId, signal) {
 function Bloque({ rotulo, children, className = "" }) {
   return (
     <div
-      className={`rounded-xl border border-jw-border bg-jw-body px-3 py-2 ${className}`}
+      className={`rounded-xl border border-jw-border bg-jw-fondo-campo px-3 py-2 ${className}`}
     >
-      <dt className="text-xs text-jw-text-main opacity-60">{rotulo}</dt>
+      <dt className="text-xs text-jw-texto-suave">{rotulo}</dt>
       <dd className="mt-0.5 text-sm font-medium text-jw-text-main break-words">
         {children}
       </dd>
@@ -135,7 +135,7 @@ function PeriodosCargados({ lista }) {
   const { t } = useTranslation();
   if (lista.length === 0) {
     return (
-      <p className="text-xs text-jw-text-main opacity-60">
+      <p className="text-xs text-jw-texto-suave">
         {t("car_pa_sin_periodos", "Este cargo todavía no tiene períodos cargados.")}
       </p>
     );
@@ -163,7 +163,7 @@ function PeriodosCargados({ lista }) {
                 {p.fecha_inicio ? (
                   <Fecha valor={p.fecha_inicio} />
                 ) : (
-                  <span className="italic opacity-60">
+                  <span className="text-jw-texto-suave">
                     {t("per_sin_fecha", "Sin fecha")}
                   </span>
                 )}
@@ -395,7 +395,7 @@ function CargarPeriodoAnterior({ congregacionId, cargos, onListo }) {
         <div className="space-y-4">
           {cargandoDatos && (
             <div
-              className="flex items-center gap-2 text-sm text-jw-text-main opacity-70"
+              className="flex items-center gap-2 text-sm text-jw-texto-suave"
               role="status"
             >
               <Loader2 className="h-4 w-4 animate-spin text-jw-accent" />
@@ -491,7 +491,7 @@ function CargarPeriodoAnterior({ congregacionId, cargos, onListo }) {
                 después el fin; en pantallas anchas cada fila une un campo de
                 inicio con su par de fin, así quedan alineados. */}
             <p
-              className={`min-w-0 text-xs font-medium text-jw-text-main opacity-70 ${POS_INI[0]}`}
+              className={`min-w-0 text-xs font-medium text-jw-texto-suave ${POS_INI[0]}`}
             >
               {t("car_corr_inicio", "Inicio del cargo")}
             </p>
@@ -549,7 +549,7 @@ function CargarPeriodoAnterior({ congregacionId, cargos, onListo }) {
 
             {/* Columna del fin */}
             <p
-              className={`min-w-0 text-xs font-medium text-jw-text-main opacity-70 ${POS_FIN[0]}`}
+              className={`min-w-0 text-xs font-medium text-jw-texto-suave ${POS_FIN[0]}`}
             >
               {t("car_corr_fin", "Fin del cargo")}
             </p>
@@ -610,7 +610,7 @@ function CargarPeriodoAnterior({ congregacionId, cargos, onListo }) {
               separados y en el mismo lugar, con el tiempo en el cargo. */}
           {d.rol && d.personaId && fechasValidas && (
             <div className="rounded-xl border border-jw-border px-3 py-2 text-sm text-jw-text-main">
-              <p className="mb-1 text-xs font-medium opacity-60">
+              <p className="mb-1 text-xs font-medium text-jw-texto-suave">
                 {t("car_pa_resumen", "Así quedará cargado")}
               </p>
               <p className="mb-2 break-words">

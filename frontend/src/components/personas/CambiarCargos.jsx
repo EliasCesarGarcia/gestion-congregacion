@@ -163,7 +163,7 @@ function EditorCargo({
       </CampoSelect>
 
       {valor.personaId !== "" && !cambia && (
-        <p className="text-xs text-jw-text-main opacity-60">
+        <p className="text-xs text-jw-texto-suave">
           {t(
             "car_sin_cambios",
             "Sin cambios: este cargo sigue como está y no pide motivos.",
@@ -569,7 +569,7 @@ function CambiarCargos({ congregacionId, cargos, onListo }) {
         <div className="space-y-4">
           {cargandoDatos && (
             <div
-              className="flex items-center gap-2 text-sm text-jw-text-main opacity-70"
+              className="flex items-center gap-2 text-sm text-jw-texto-suave"
               role="status"
             >
               <Loader2 className="h-4 w-4 animate-spin text-jw-accent" />
@@ -666,7 +666,7 @@ function CambiarCargos({ congregacionId, cargos, onListo }) {
           {/* Resumen de lo que se va a cambiar */}
           {huboCambios && (
             <div className="rounded-xl border border-jw-border px-3 py-2 text-sm text-jw-text-main">
-              <p className="mb-1 text-xs font-medium opacity-60">
+              <p className="mb-1 text-xs font-medium text-jw-texto-suave">
                 {t("car_resumen", "Resumen del cambio")}
               </p>
               <ul className="space-y-0.5">

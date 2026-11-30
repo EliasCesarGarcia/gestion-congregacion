@@ -38,7 +38,7 @@ function Fecha({ valor }) {
   const { t } = useTranslation();
   if (!valor) {
     return (
-      <span className="italic opacity-60">{t("per_sin_fecha", "Sin fecha")}</span>
+      <span className="text-jw-texto-suave">{t("per_sin_fecha", "Sin fecha")}</span>
     );
   }
   return (
@@ -62,7 +62,7 @@ function Duracion({ desde, hasta, vigente }) {
     <span>
       {texto}
       {vigente && (
-        <span className="block text-xs opacity-60">
+        <span className="block text-xs text-jw-texto-suave">
           {t("per_hasta_hoy", "hasta hoy")}
         </span>
       )}
@@ -100,7 +100,7 @@ function Detalles({ lineas }) {
 function Dato({ rotulo, children, className = "" }) {
   return (
     <div className={className}>
-      <dt className="text-xs text-jw-text-main opacity-60">{rotulo}</dt>
+      <dt className="text-xs text-jw-texto-suave">{rotulo}</dt>
       <dd className="text-sm text-jw-text-main">{children}</dd>
     </div>
   );
@@ -112,7 +112,7 @@ function HistorialCargo({ cargo, onCorregir }) {
   const nombreRol = rol ? t(rol[0], rol[1]) : cargo.rol;
   const filas = Array.isArray(cargo.historial) ? cargo.historial : [];
   const th =
-    "py-2 pe-4 text-start text-xs font-medium whitespace-nowrap opacity-60";
+    "py-2 pe-4 text-start text-xs font-medium whitespace-nowrap text-jw-texto-suave";
 
   const nombreDe = (f) => `${f.apellido || ""} ${f.nombre || ""}`.trim();
 
@@ -173,7 +173,7 @@ function HistorialCargo({ cargo, onCorregir }) {
       <TituloSeccion>{titulo}</TituloSeccion>
 
       {filas.length === 0 ? (
-        <p className="mt-3 text-sm text-jw-text-main opacity-60">
+        <p className="mt-3 text-sm text-jw-texto-suave">
           {t("car_hist_vacio", "Este cargo todavía no tiene períodos cargados.")}
         </p>
       ) : (
@@ -208,13 +208,13 @@ function HistorialCargo({ cargo, onCorregir }) {
                 </th>
                 <th
                   scope="col"
-                  className="py-2 text-start text-xs font-medium whitespace-nowrap opacity-60"
+                  className="py-2 text-start text-xs font-medium whitespace-nowrap text-jw-texto-suave"
                 >
                   {t("car_h_acciones", "Acciones")}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-jw-border">
+            <tbody className="divide-y divide-jw-borde-suave">
               {filas.map((f) => (
                 <tr key={f.id} className="align-top">
                   <td className="py-3 pe-4 text-start break-words">
@@ -244,7 +244,7 @@ function HistorialCargo({ cargo, onCorregir }) {
           </table>
 
           {/* Celular y tableta: una tarjeta por período */}
-          <ul className="lg:hidden mt-1 divide-y divide-jw-border text-start">
+          <ul className="lg:hidden mt-1 divide-y divide-jw-borde-suave text-start">
             {filas.map((f) => (
               <li key={f.id} className="py-3">
                 <div className="flex items-start justify-between gap-3">

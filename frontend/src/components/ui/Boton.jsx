@@ -5,12 +5,29 @@
  * Solo usa variables de tema (jw-*), así que sigue los temas y horarios.
  * "peligro" usa --color-jw-peligro: un rojo que AppContext ajusta para que se
  * lea sobre la tarjeta de cada tema (claro u oscuro).
+ *
+ * P4 (legibilidad): "suave" y "peligro" ahora llevan FONDO PROPIO (el de la
+ * tarjeta). Antes solo tenían borde y, sobre la foto del tema, el texto no se
+ * leía. El hover también es un color sólido (no translúcido).
+ *
+ * HOVER (estilo Apple / Material / Fluent): el botón suave se tiñe con el
+ * acento del tema y marca el borde; el primario se ilumina, suma un halo y una
+ * sombra; el de peligro se tiñe de rojo. Al presionar, un tono más fuerte.
+ * Los colores salen de los tokens jw-hover / jw-presionado de index.css.
+ *
+ * Botón de filtro / interruptor: pasarle aria-pressed={true|false}. Cuando es
+ * true se rellena con el color del tema (jw-navy) y el texto claro, y los
+ * lectores de pantalla lo anuncian como "activado".
+ *   <Boton variante="suave" aria-pressed={filtro === "todos"}>Todos</Boton>
  */
 
 const VARIANTES = {
-  primario: "bg-jw-navy text-jw-text-light hover:opacity-90",
-  suave: "border border-jw-border text-jw-text-main hover:bg-jw-accent/20",
-  peligro: "border border-jw-peligro/40 text-jw-peligro hover:bg-jw-peligro/10",
+  primario:
+    "bg-jw-navy text-jw-text-light border border-transparent hover:brightness-110 hover:shadow-flotante hover:ring-2 hover:ring-jw-accent/40 active:brightness-95 active:shadow-none",
+  suave:
+    "bg-jw-card text-jw-text-main border border-jw-border hover:bg-jw-hover hover:border-jw-foco/70 hover:shadow-tarjeta active:bg-jw-presionado aria-pressed:bg-jw-navy aria-pressed:text-jw-text-light aria-pressed:border-transparent aria-pressed:hover:brightness-110",
+  peligro:
+    "bg-jw-card text-jw-peligro border border-jw-peligro/50 hover:bg-[color-mix(in_srgb,var(--color-jw-card),var(--color-jw-peligro)_16%)] hover:border-jw-peligro hover:shadow-tarjeta active:bg-[color-mix(in_srgb,var(--color-jw-card),var(--color-jw-peligro)_26%)]",
 };
 
 function Boton({
@@ -24,10 +41,10 @@ function Boton({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-medium transition active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none ${VARIANTES[variante] || VARIANTES.primario} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-control px-4 py-2 min-h-10 text-sm font-medium transition duration-200 ease-apple active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jw-foco disabled:opacity-40 disabled:pointer-events-none ${VARIANTES[variante] || VARIANTES.primario} ${className}`}
       {...resto}
     >
-      {Icono && <Icono size={16} aria-hidden="true" />}
+      {Icono && <Icono className="w-4 h-4 shrink-0" aria-hidden="true" />}
       {children}
     </button>
   );
