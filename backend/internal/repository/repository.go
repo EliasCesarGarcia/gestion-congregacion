@@ -42,7 +42,7 @@ func (r *Repository) GetUserForLogin(username string) (*models.Usuario, error) {
 		Select(`
 			core_usuarios.id,
 			core_usuarios.persona_id,
-			core_usuarios.username_temp as username,
+			core_usuarios.username_temp as username_temp,
 			core_usuarios.password_hash,
 			core_personas.apellido_nombre as nombre_completo,
 			core_personas.url_imagen as foto_url,
@@ -84,7 +84,7 @@ func (r *Repository) GetUserForLogin(username string) (*models.Usuario, error) {
 				core_personas.email,
 				core_personas.contacto,
 				core_personas.url_imagen as foto_url,
-				core_personas.username_temp as username,
+				core_personas.username_temp as username_temp,
 				core_personas.password_hash,
 				core_personas.estado,
 				COALESCE(core_personas.rol_app, 'publicador') as rol_app,
