@@ -21,6 +21,13 @@
  * único (config/themeConfig.js). Para agregar un tema solo se toca ese
  * archivo (y, si el ícono es nuevo, el mapa ICONOS de acá abajo).
  * El botón "Volver" queda siempre alineado al inicio (izquierda en español).
+ *
+ * T2: en la Previsualización, el botón "Ver imagen" abre una ventana con la
+ * foto de fondo del tema sola y completa (components/configuracion/
+ * VisorImagen.jsx), con selector Mañana / Tarde / Noche y flechas para pasar de
+ * un dispositivo al siguiente. Si el tema no tiene foto, el botón queda
+ * desactivado y lo explica.
+ * T1: el buscador de idiomas usa el campo claro con tinte del tema.
  */
 
 import { useContext, useMemo, useState } from "react";
@@ -34,6 +41,7 @@ import {
   Flower2,
   Laptop,
   Leaf,
+  Maximize2,
   Monitor,
   Moon,
   Search,
@@ -47,6 +55,7 @@ import {
 
 import { AppContext } from "../context/AppContext";
 import { HORARIOS, TEMAS, imagenesDe, paletaDe } from "../config/themeConfig";
+import VisorImagen from "../components/configuracion/VisorImagen";
 import Boton from "../components/ui/Boton";
 import LineaRotulada from "../components/ui/LineaRotulada";
 import Tarjeta from "../components/ui/Tarjeta";
@@ -194,6 +203,7 @@ function ConfiguracionPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [previewIndex, setPreviewIndex] = useState(0);
   const [dispositivoId, setDispositivoId] = useState(detectarDispositivo);
+  const [visorAbierto, setVisorAbierto] = useState(false);
 
   const labels = [
     t("time_morning", "Mañana"),
@@ -240,6 +250,10 @@ function ConfiguracionPage() {
 
   const dispositivo =
     DISPOSITIVOS.find((d) => d.id === dispositivoId) ?? DISPOSITIVOS[0];
+
+  // ¿El tema activo tiene foto de fondo? (Automático, Verano, Retro y
+  // Primavera no la tienen.)
+  const tieneFoto = !!imagenesDe(userTheme, HORARIOS[previewIndex]);
 
   const nextPreview = () => setPreviewIndex((prev) => (prev + 1) % 3);
   const prevPreview = () => setPreviewIndex((prev) => (prev - 1 + 3) % 3);
@@ -505,6 +519,36 @@ function ConfiguracionPage() {
               />
             </button>
           </div>
+
+          {/* Ver la foto de fondo sola y completa (ventana aparte) */}
+          <div className="mt-3 flex flex-col items-start gap-1.5">
+            <Boton
+              variante="suave"
+              icono={Maximize2}
+              disabled={!tieneFoto}
+              onClick={() => setVisorAbierto(true)}
+            >
+              {t("preview_ver_imagen", "Ver imagen")}
+            </Boton>
+            {!tieneFoto && (
+              <p className="text-xs text-jw-texto-suave">
+                {t("preview_sin_imagen", "Este tema no tiene foto de fondo.")}
+              </p>
+            )}
+          </div>
+
+          {visorAbierto && (
+            <VisorImagen
+              temaId={userTheme}
+              nombreTema={themes.find((x) => x.id === userTheme)?.name ?? ""}
+              dispositivos={DISPOSITIVOS}
+              nombresDispositivo={nombresDispositivo}
+              nombresHorario={labels}
+              dispositivoInicial={dispositivo.id}
+              horarioInicial={previewIndex}
+              onCerrar={() => setVisorAbierto(false)}
+            />
+          )}
         </Tarjeta>
 
         {/* ===================================================== */}
@@ -613,7 +657,7 @@ function ConfiguracionPage() {
 
           <div className="relative mt-4">
             <Search
-              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-jw-texto-tenue"
+              className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-jw-campo-placeholder"
               aria-hidden="true"
             />
             <input
@@ -622,7 +666,7 @@ function ConfiguracionPage() {
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={t("lang_search", "Buscar idioma...")}
               aria-label={t("lang_search", "Buscar idioma...")}
-              className="w-full rounded-control border border-jw-borde-suave bg-jw-fondo-campo py-2 pe-4 ps-10 text-start text-sm text-jw-text-main outline-none transition-colors focus:border-jw-accent"
+              className="w-full rounded-control border border-jw-borde-control bg-jw-campo-fondo py-2 pe-4 ps-10 text-start text-sm text-jw-campo-texto shadow-campo outline-none transition-colors [color-scheme:light] placeholder:text-jw-campo-placeholder hover:border-jw-foco/70 focus:border-jw-foco focus:ring-2 focus:ring-jw-foco/50"
             />
           </div>
 

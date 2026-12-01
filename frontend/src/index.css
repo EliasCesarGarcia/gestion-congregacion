@@ -20,6 +20,12 @@
  *
  * FASE 1 (hecha): limpieza sin cambio visual.
  * FASE 2 (hecha): tokens y estilo "Apple".
+ * T1 (controles): tokens --color-jw-campo-fondo, --color-jw-campo-texto y
+ * --color-jw-borde-control (los calcula AppContext con lib/controles.js), más
+ * --color-jw-campo-placeholder y la sombra interior --shadow-campo. Los campos
+ * de texto llevan fondo casi blanco con el tinte del tema en TODOS los temas y
+ * horarios, y los botones un borde que se nota. Ver también el bloque de
+ * autocompletado del navegador en la sección 2.
  * PASO 4: el texto base del <body> usa el color de texto del tema (antes un
  * gris fijo, ilegible en los temas oscuros) y se suma --color-jw-peligro.
  * PASO 3: ya no hay una regla por tema. Las fotos, el color de
@@ -47,6 +53,11 @@
   /* Rojo de errores y acciones peligrosas, legible sobre la tarjeta del tema
      (AppContext lo recalcula) */
   --color-jw-peligro: #dc2626;
+  /* Controles (AppContext los recalcula): fondo y texto de los campos de
+     texto, y borde de campos y botones */
+  --color-jw-campo-fondo: #f6f9fe;
+  --color-jw-campo-texto: #1a1a1a;
+  --color-jw-borde-control: #8d8d8d;
 }
 
 /* ==========================================================
@@ -98,6 +109,13 @@
     var(--color-jw-accent) 65%,
     var(--color-jw-text-main)
   );
+  /* Texto de ayuda dentro de un campo (placeholder) e íconos del campo:
+     el texto del campo al 66 %, unos 5:1 sobre su fondo */
+  --color-jw-campo-placeholder: color-mix(
+    in srgb,
+    var(--color-jw-campo-texto) 66%,
+    var(--color-jw-campo-fondo)
+  );
   /* Velo detrás de ventanas y menús */
   --color-jw-velo: color-mix(in srgb, #000000 45%, transparent);
 
@@ -136,6 +154,8 @@
     0 2px 6px rgb(0 0 0 / 0.08), 0 12px 28px -8px rgb(0 0 0 / 0.22);
   --shadow-hoja:
     0 4px 12px rgb(0 0 0 / 0.1), 0 28px 64px -16px rgb(0 0 0 / 0.4);
+  /* Sombra interior muy fina: el campo se ve "hundido" (como en Apple y Google) */
+  --shadow-campo: inset 0 1px 2px rgb(0 0 0 / 0.14);
 
   /* --- Movimiento: curva suave de Apple --- */
   --ease-apple: cubic-bezier(0.16, 1, 0.3, 1);
@@ -221,6 +241,17 @@ body {
   /* Títulos con las líneas equilibradas (sin una palabra sola al final) */
   :where(h1, h2, h3) {
     text-wrap: balance;
+  }
+
+  /* Autocompletado del navegador: sin esto pinta el campo de amarillo o azul
+     y rompe el fondo claro con tinte del tema (se nota en el login). */
+  :where(input, textarea, select):-webkit-autofill,
+  :where(input, textarea, select):-webkit-autofill:hover,
+  :where(input, textarea, select):-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--color-jw-campo-texto);
+    caret-color: var(--color-jw-campo-texto);
+    -webkit-box-shadow: 0 0 0 100rem var(--color-jw-campo-fondo) inset;
+    transition: background-color 9999s ease-out 0s;
   }
 
   /* El texto seleccionado toma el color de acento del tema */

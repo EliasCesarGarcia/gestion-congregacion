@@ -21,6 +21,17 @@
  * recuerda hasta que se use ?hora=auto). En producción no hace nada: Vite quita
  * ese código al compilar (import.meta.env.DEV es falso).
  *
+ * Aviso de horario simulado (solo desarrollo): mientras ?hora=... esté
+ * activo (se recuerda en localStorage), una etiqueta fija abajo lo dice y
+ * permite volver al horario real con un clic. Así no se confunde con un error
+ * de los temas cuando el fondo no cambia de horario. No existe en producción.
+ *
+ * T1 (controles): tres tokens nuevos, calculados en lib/controles.js:
+ * --color-jw-campo-fondo (fondo casi blanco con tinte del acento),
+ * --color-jw-campo-texto (texto oscuro sobre ese fondo) y
+ * --color-jw-borde-control (borde de botones y campos, 3:1 o más contra la
+ * tarjeta). Los usan Campo, Boton, el login y las páginas con campos propios.
+ *
  * PASO 4: nuevo token --color-jw-peligro (rojo legible sobre la tarjeta de
  * cada tema; lo usan Boton, Campo y el menú de perfil).
  *
@@ -50,6 +61,7 @@ import {
 } from "../config/themeConfig";
 import { useParallax } from "../hooks/useParallax";
 import { esOscuro, primerColorLegible, textoLegible } from "../lib/colores";
+import { TEXTO_CAMPO, bordeControl, fondoCampo } from "../lib/controles";
 
 export const AppContext = createContext();
 
@@ -277,9 +289,17 @@ export function AppProvider({ children }) {
       MIN_CONTRASTE_TEXTO,
     );
 
+    // CONTROLES (T1): campo claro con tinte del tema y borde bien visible.
+    const campo_fondo = fondoCampo(currentThemeData.accent);
+    const campo_texto = TEXTO_CAMPO;
+    const borde_control = bordeControl(text_main, currentThemeData.card);
+
     return {
       ...currentThemeData,
       peligro,
+      campo_fondo,
+      campo_texto,
+      borde_control,
       text_main,
       text_light,
       sobre_accent,
@@ -313,6 +333,9 @@ export function AppProvider({ children }) {
       "border",
       "sobre-accent",
       "peligro",
+      "campo-fondo",
+      "campo-texto",
+      "borde-control",
     ];
     props.forEach((p) => {
       const key = p.replace("-", "_");
@@ -414,6 +437,17 @@ export function AppProvider({ children }) {
         </Helmet>
       )}
       <div id="parallax-bg" ref={bgRef} />
+      {import.meta.env.DEV && horarioSimulado && (
+        <button
+          type="button"
+          onClick={() => {
+            window.location.href = `${window.location.pathname}?hora=auto`;
+          }}
+          className="fixed bottom-2 end-2 z-[9999] rounded-full border border-black/40 bg-yellow-300 px-3 py-1.5 text-xs font-semibold text-black shadow-lg"
+        >
+          DEV · horario simulado: {horarioSimulado} · clic para volver al real
+        </button>
+      )}
       {children}
     </AppContext.Provider>
   );

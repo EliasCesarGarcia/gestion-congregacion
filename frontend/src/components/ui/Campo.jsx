@@ -11,15 +11,54 @@
  *   sigue a la vista) y sin borrar lo ya escrito.
  * - P4: etiquetas y ayudas usan text-jw-texto-suave (sin opacity-*), campos con
  *   fondo propio (jw-fondo-campo) y anillo de foco del tema.
+ * - T1: los campos llevan fondo casi blanco con el tinte del tema
+ *   (jw-campo-fondo) y texto oscuro (jw-campo-texto) en TODOS los temas y
+ *   horarios, borde visible (jw-borde-control, 3:1 contra la tarjeta), sombra
+ *   interior fina y color-scheme claro (la lista desplegable del navegador no
+ *   sale oscura). CampoClave suma el ojo para mostrar u ocultar la contraseña.
+ * - Etiqueta flotante (estilo Material / iOS): con la prop `flotante`, CampoTexto
+ *   y CampoClave ponen la etiqueta DENTRO del campo; al enfocar o escribir sube
+ *   y se achica, y el ejemplo (placeholder) aparece al enfocar. Por defecto está
+ *   apagada (etiqueta arriba, como siempre) para no cambiar de golpe los
+ *   formularios que faltan migrar; hoy solo la usa el login. Se ignora en
+ *   CampoSelect, CampoArea y CampoTelefono.
  * - Los errores usan --color-jw-peligro (rojo ajustado al tema para que se lea).
  * - `contador`: muestra "largo/máximo" a la derecha (necesita `maxLength`).
  *   En el área de texto está activado por defecto.
  */
 
-import { AlertCircle } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 
 const CLASE_ENTRADA =
-  "w-full bg-jw-fondo-campo text-jw-text-main border rounded-control px-3 py-2 text-sm outline-none transition-colors focus:ring-2 focus:ring-jw-foco/40 disabled:opacity-50";
+  "w-full bg-jw-campo-fondo text-jw-campo-texto placeholder:text-jw-campo-placeholder border rounded-control px-3 py-2 text-sm shadow-campo [color-scheme:light] outline-none transition-colors focus:ring-2 focus:ring-jw-foco/50 disabled:opacity-50";
+
+// Variante con etiqueta flotante: más alto arriba para la etiqueta chica, y el
+// ejemplo (placeholder) solo se ve al enfocar.
+const CLASE_ENTRADA_FLOTANTE = CLASE_ENTRADA.replace(
+  " py-2 ",
+  " pt-5 pb-1.5 ",
+).replace(
+  "placeholder:text-jw-campo-placeholder",
+  "placeholder:text-transparent focus:placeholder:text-jw-campo-placeholder",
+);
+
+// Etiqueta que vive dentro del campo (el campo lleva la clase "peer").
+// Chica y arriba si el campo tiene foco o contenido; grande y al medio si no.
+function EtiquetaFlotante({ id, label, obligatorio }) {
+  return (
+    <label
+      htmlFor={id}
+      className="pointer-events-none absolute start-3 top-3 max-w-[calc(100%-1.5rem)] truncate text-sm text-jw-campo-placeholder transition-all duration-150 ease-apple peer-focus:top-1.5 peer-focus:text-[0.6875rem] peer-[:not(:placeholder-shown)]:top-1.5 peer-[:not(:placeholder-shown)]:text-[0.6875rem]"
+    >
+      {label}
+      {obligatorio && (
+        <span aria-hidden="true">{" *"}</span>
+      )}
+    </label>
+  );
+}
 
 function Envoltorio({
   id,
@@ -30,23 +69,26 @@ function Envoltorio({
   contador,
   largo,
   maximo,
+  flotante = false,
   children,
 }) {
   const mostrarContador = contador && maximo > 0;
   return (
     <div>
-      <label
-        htmlFor={id}
-        className="block text-xs font-medium text-jw-texto-suave mb-1"
-      >
-        {label}
-        {obligatorio && (
-          <span className="text-jw-peligro" aria-hidden="true">
-            {" "}
-            *
-          </span>
-        )}
-      </label>
+      {!flotante && (
+        <label
+          htmlFor={id}
+          className="block text-xs font-medium text-jw-texto-suave mb-1"
+        >
+          {label}
+          {obligatorio && (
+            <span className="text-jw-peligro" aria-hidden="true">
+              {" "}
+              *
+            </span>
+          )}
+        </label>
+      )}
       {children}
       {error && (
         <p
@@ -95,7 +137,7 @@ function Envoltorio({
 const claseBorde = (error) =>
   error
     ? "border-jw-peligro"
-    : "border-jw-border hover:border-jw-foco/70 focus:border-jw-foco";
+    : "border-jw-borde-control hover:border-jw-foco/70 focus:border-jw-foco";
 
 // Ids de los textos que describen al campo (error y ayuda, si existen).
 const describedBy = (id, error, ayuda) => {
@@ -110,22 +152,34 @@ export function CampoTexto({
   error,
   ayuda,
   contador = false,
+  flotante = false,
   ...resto
 }) {
+  const entrada = (
+    <input
+      id={id}
+      required={obligatorio}
+      aria-invalid={!!error}
+      aria-describedby={describedBy(id, error, ayuda)}
+      className={`${flotante ? `${CLASE_ENTRADA_FLOTANTE} peer` : CLASE_ENTRADA} ${claseBorde(error)}`}
+      {...resto}
+      placeholder={resto.placeholder || (flotante ? " " : undefined)}
+    />
+  );
   return (
     <Envoltorio
-      {...{ id, label, obligatorio, error, ayuda, contador }}
+      {...{ id, label, obligatorio, error, ayuda, contador, flotante }}
       largo={String(resto.value ?? "").length}
       maximo={resto.maxLength}
     >
-      <input
-        id={id}
-        required={obligatorio}
-        aria-invalid={!!error}
-        aria-describedby={describedBy(id, error, ayuda)}
-        className={`${CLASE_ENTRADA} ${claseBorde(error)}`}
-        {...resto}
-      />
+      {flotante ? (
+        <div className="relative">
+          {entrada}
+          <EtiquetaFlotante {...{ id, label, obligatorio }} />
+        </div>
+      ) : (
+        entrada
+      )}
     </Envoltorio>
   );
 }
@@ -236,6 +290,58 @@ export function CampoTelefono({
             {...resto}
           />
         </div>
+      </div>
+    </Envoltorio>
+  );
+}
+
+/**
+ * CampoClave: campo de contraseña con un botón de ojo para mostrarla u
+ * ocultarla. Mismas reglas de etiqueta, ayuda y error que los demás campos.
+ * Para el login: autoComplete="current-password" (o "new-password").
+ */
+export function CampoClave({
+  id,
+  label,
+  obligatorio,
+  error,
+  ayuda,
+  flotante = false,
+  ...resto
+}) {
+  const { t } = useTranslation();
+  const [visible, setVisible] = useState(false);
+  return (
+    <Envoltorio {...{ id, label, obligatorio, error, ayuda, flotante }}>
+      <div className="relative">
+        <input
+          id={id}
+          type={visible ? "text" : "password"}
+          required={obligatorio}
+          aria-invalid={!!error}
+          aria-describedby={describedBy(id, error, ayuda)}
+          className={`${flotante ? `${CLASE_ENTRADA_FLOTANTE} peer` : CLASE_ENTRADA} ${claseBorde(error)} pe-11`}
+          {...resto}
+          placeholder={resto.placeholder || (flotante ? " " : undefined)}
+        />
+        {flotante && <EtiquetaFlotante {...{ id, label, obligatorio }} />}
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          aria-pressed={visible}
+          aria-label={
+            visible
+              ? t("ui_ocultar_clave", "Ocultar contraseña")
+              : t("ui_mostrar_clave", "Mostrar contraseña")
+          }
+          className="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-control text-jw-campo-placeholder transition-colors hover:text-jw-campo-texto focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-jw-foco"
+        >
+          {visible ? (
+            <EyeOff className="size-4" aria-hidden="true" />
+          ) : (
+            <Eye className="size-4" aria-hidden="true" />
+          )}
+        </button>
       </div>
     </Envoltorio>
   );

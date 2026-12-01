@@ -22,6 +22,12 @@
  * partido, estado y país en una línea, código postal, y por último circuito,
  * región y zona horaria. Los rótulos van en negrita (LineaRotulada).
  *
+ * T1 (controles): los botones (CLASE_BTN_*) llevan fondo propio y un borde que
+ * se nota en cualquier tema y horario, y los campos (CLASE_CAMPO) usan el fondo
+ * claro con tinte del tema (jw-campo-fondo), texto oscuro, borde visible y
+ * sombra interior fina. El resto de la migración (formularios, historial,
+ * paginador y ventanas) sigue pendiente de P4.
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. Las rutas
  * /api/admin/congregaciones/* devuelven 403 a quien no sea superadmin.
  */
@@ -170,13 +176,13 @@ const ACCIONES_HIST = {
 
 // Estilos reutilizables (solo variables de tema, propiedades lógicas para RTL).
 const CLASE_BTN_PRIMARIO =
-  "inline-flex items-center justify-center gap-2 bg-jw-navy text-jw-text-light rounded-xl px-3 py-2 text-sm font-medium hover:opacity-90 active:scale-95 transition disabled:opacity-50 disabled:pointer-events-none";
+  "inline-flex items-center justify-center gap-2 bg-jw-navy text-jw-text-light border border-jw-borde-control rounded-control px-3 py-2 text-sm font-medium hover:brightness-110 hover:shadow-flotante active:brightness-95 active:scale-[0.98] transition disabled:opacity-40 disabled:pointer-events-none";
 const CLASE_BTN_SUAVE =
-  "inline-flex items-center justify-center gap-2 border border-jw-border text-jw-text-main rounded-xl px-3 py-2 text-sm hover:bg-jw-accent/20 active:scale-95 transition disabled:opacity-40 disabled:pointer-events-none";
+  "inline-flex items-center justify-center gap-2 bg-jw-card text-jw-text-main border border-jw-borde-control rounded-control px-3 py-2 text-sm font-medium hover:bg-jw-hover hover:border-jw-foco/70 active:bg-jw-presionado active:scale-[0.98] transition disabled:opacity-40 disabled:pointer-events-none";
 const CLASE_BTN_PELIGRO =
-  "inline-flex items-center justify-center gap-2 border border-red-500/60 text-jw-text-main rounded-xl px-3 py-2 text-sm hover:bg-red-500/10 active:scale-95 transition disabled:opacity-40 disabled:pointer-events-none";
+  "inline-flex items-center justify-center gap-2 bg-jw-card text-jw-peligro border border-jw-peligro rounded-control px-3 py-2 text-sm font-medium hover:bg-[color-mix(in_srgb,var(--color-jw-card),var(--color-jw-peligro)_16%)] active:bg-[color-mix(in_srgb,var(--color-jw-card),var(--color-jw-peligro)_26%)] active:scale-[0.98] transition disabled:opacity-40 disabled:pointer-events-none";
 const CLASE_CAMPO =
-  "w-full bg-jw-body text-jw-text-main border border-jw-border rounded-xl px-3 py-2 text-sm outline-none focus:border-jw-accent transition-colors";
+  "w-full bg-jw-campo-fondo text-jw-campo-texto placeholder:text-jw-campo-placeholder border border-jw-borde-control rounded-control px-3 py-2 text-sm shadow-campo [color-scheme:light] outline-none transition-colors hover:border-jw-foco/70 focus:border-jw-foco focus:ring-2 focus:ring-jw-foco/50 disabled:opacity-50";
 
 // Recorta espacios de todos los campos.
 const limpiar = (valores) =>
