@@ -265,14 +265,21 @@ export const TEMAS = [
         border: "#ffecb3",
       },
       noche: {
-        navy: "#cf4900", // oscurecido (era #e65100) para llegar a 4,5:1 con texto blanco
-        blue: "#ef6c00",
-        accent: "#ff9800",
-        body: "#3e2723",
-        card: "#4e342e",
-        text_main: "#ffe0b2",
+        // Atardecer de verano: el sol ya se puso y el cielo queda vino oscuro
+        // con un último resplandor coral. Texto blanco para leer bien.
+        // Alternativas (cambiar estos ocho colores):
+        //  B carbón con naranja quemado: navy #b34700, blue #d35400,
+        //    accent #ff9e40, body #100f0e, card #1c1a19, border #3a3633
+        //  C crepúsculo índigo con coral: navy #3b3a8c, blue #4c4bb0,
+        //    accent #ff8a7a, body #0d0f26, card #181b3a, border #2f3466
+        navy: "#a33a4f",
+        blue: "#b8445a",
+        accent: "#ff7a6b",
+        body: "#14080f",
+        card: "#24101b",
+        text_main: "#ffffff",
         text_light: "#ffffff",
-        border: "#5d4037",
+        border: "#4a2433",
       },
     },
     imagenes: null,
@@ -301,7 +308,7 @@ export const TEMAS = [
         accent: "#00e5ff",
         body: "#120024",
         card: "#240b36",
-        text_main: "#e0e0e0",
+        text_main: "#ffffff",
         text_light: "#ffffff",
         border: "#4a148c",
       },

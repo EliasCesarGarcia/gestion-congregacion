@@ -13,6 +13,15 @@
  *    solo se deshabilita.
  *  - No se repite el número dentro del mismo país.
  *
+ * DISEÑO (P4, parcial): el encabezado, los avisos, los estados de carga y de
+ * lista vacía y las etiquetas de cada congregación usan los componentes de
+ * components/ui (fondo sólido, legibles sobre la foto de cualquier tema). Todo
+ * el texto va alineado a la izquierda (solo el título del encabezado va
+ * centrado). Cada tarjeta muestra, en este orden: nombre y número con su
+ * estado (Habilitada o Deshabilitada), personas en alta, dirección, ciudad,
+ * partido, estado y país en una línea, código postal, y por último circuito,
+ * región y zona horaria. Los rótulos van en negrita (LineaRotulada).
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. Las rutas
  * /api/admin/congregaciones/* devuelven 403 a quien no sea superadmin.
  */
@@ -34,8 +43,14 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
+  Building2,
 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
+import Aviso from "../components/ui/Aviso";
+import EncabezadoPagina from "../components/ui/EncabezadoPagina";
+import Etiqueta from "../components/ui/Etiqueta";
+import LineaRotulada from "../components/ui/LineaRotulada";
+import Tarjeta from "../components/ui/Tarjeta";
 
 const POR_PAGINA = 10; // congregaciones por página
 const POR_PAGINA_HIST = 20; // líneas del historial por página
@@ -183,7 +198,7 @@ function CamposCongregacion({ valores, alCambiar, prefijo, deshabilitado, t }) {
         >
           <label
             htmlFor={`${prefijo}-${c.clave}`}
-            className="block text-xs text-jw-text-main opacity-70 mb-1"
+            className="block text-xs text-jw-texto-suave mb-1"
           >
             {t(c.claveT, c.textoT)}
             {c.obligatorio ? " *" : ""}
@@ -220,7 +235,7 @@ function Paginador({ pagina, total, porPagina, alCambiar, deshabilitado, t }) {
       >
         <ChevronLeft className="w-4 h-4 rtl:rotate-180" />
       </button>
-      <span className="text-sm text-jw-text-main opacity-70">
+      <span className="text-sm text-jw-texto-suave">
         {pagina} / {paginas}
       </span>
       <button
@@ -572,30 +587,18 @@ function AdminCongregacionesPage() {
   // --- Presentación ---
 
   return (
-    <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
-      <header>
-        <h1 className="text-xl font-semibold text-jw-text-main">
-          {t("cong_titulo", "Congregaciones")}
-        </h1>
-        <p className="text-sm text-jw-text-main opacity-70 mt-1">
-          {t(
-            "cong_subtitulo",
-            "Alta, corrección, habilitación y baja de congregaciones. Una congregación nueva queda deshabilitada hasta que tenga coordinador, secretario y servicio. Si ya tiene datos, no se elimina: se deshabilita.",
-          )}
-        </p>
-      </header>
+    <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6 text-start">
+      <EncabezadoPagina
+        icono={Building2}
+        titulo={t("cong_titulo", "Congregaciones")}
+        descripcion={t(
+          "cong_subtitulo",
+          "Alta, corrección, habilitación y baja de congregaciones. Una congregación nueva queda deshabilitada hasta que tenga coordinador, secretario y servicio. Si ya tiene datos, no se elimina: se deshabilita.",
+        )}
+      />
 
       {aviso && (
-        <div
-          role="status"
-          className={`rounded-xl border px-4 py-3 text-sm ${
-            aviso.tipo === "ok"
-              ? "border-green-600/40 bg-green-600/10 text-jw-text-main"
-              : "border-red-500/50 bg-red-500/10 text-jw-text-main"
-          }`}
-        >
-          {aviso.texto}
-        </div>
+        <Aviso tono={aviso.tipo === "ok" ? "ok" : "error"}>{aviso.texto}</Aviso>
       )}
 
       <datalist id="cong-zonas">
@@ -699,23 +702,30 @@ function AdminCongregacionesPage() {
 
       {/* --- LISTA --- */}
       {cargando && (
-        <div className="flex justify-center py-10" role="status">
-          <Loader2 className="w-6 h-6 animate-spin text-jw-accent" />
+        <div className="flex justify-center py-10">
+          <Tarjeta
+            className="w-fit"
+            role="status"
+            aria-label={t("cong_cargando", "Cargando…")}
+          >
+            <Loader2
+              className="w-6 h-6 animate-spin text-jw-foco"
+              aria-hidden="true"
+            />
+          </Tarjeta>
         </div>
       )}
 
-      {errorLista && (
-        <p className="text-sm text-jw-text-main border border-red-500/50 bg-red-500/10 rounded-xl px-4 py-3">
-          {errorLista}
-        </p>
-      )}
+      {errorLista && <Aviso tono="error">{errorLista}</Aviso>}
 
       {!cargando && !errorLista && (
         <section className="space-y-3">
           {lista.length === 0 && (
-            <p className="text-sm text-jw-text-main opacity-70">
-              {t("cong_vacio", "No hay congregaciones que coincidan.")}
-            </p>
+            <Tarjeta>
+              <p className="text-sm text-jw-texto-suave">
+                {t("cong_vacio", "No hay congregaciones que coincidan.")}
+              </p>
+            </Tarjeta>
           )}
 
           {lista.map((c) => {
@@ -736,9 +746,7 @@ function AdminCongregacionesPage() {
             return (
               <article
                 key={c.id}
-                className={`bg-jw-card border border-jw-border rounded-2xl p-5 space-y-3 ${
-                  c.activa ? "" : "opacity-90"
-                }`}
+                className="bg-jw-card border border-jw-borde-suave rounded-tarjeta shadow-tarjeta p-5 space-y-3 text-start text-jw-text-main"
               >
                 {enEdicion ? (
                   <form
@@ -778,103 +786,106 @@ function AdminCongregacionesPage() {
                   </form>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h2 className="text-base font-medium text-jw-text-main">
-                          {c.nombre}
-                          {c.numero_congregacion
-                            ? ` · ${c.numero_congregacion}`
-                            : ""}
-                        </h2>
-                        <p className="text-sm text-jw-text-main opacity-70">
-                          {ubicacion}
-                        </p>
-                      </div>
-                      <span
-                        className={`text-xs rounded-full border px-2 py-1 ${
-                          c.activa
-                            ? "border-green-600/40 bg-green-600/10 text-jw-text-main"
-                            : "border-jw-border text-jw-text-main opacity-80"
-                        }`}
-                      >
+                    {/* 1. Nombre, número y estado */}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h2 className="min-w-0 break-words text-base font-semibold text-jw-text-main">
+                        {c.nombre}
+                        {c.numero_congregacion
+                          ? ` · ${c.numero_congregacion}`
+                          : ""}
+                      </h2>
+                      <Etiqueta tono={c.activa ? "ok" : "neutro"}>
                         {c.activa
                           ? t("cong_estado_activa", "Habilitada")
                           : t("cong_estado_deshab", "Deshabilitada")}
-                      </span>
+                      </Etiqueta>
                     </div>
 
-                    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-sm text-jw-text-main">
-                      {c.circuito && (
-                        <div>
-                          <dt className="inline opacity-60">
-                            {t("cong_f_circuito", "Circuito")}:{" "}
-                          </dt>
-                          <dd className="inline">{c.circuito}</dd>
-                        </div>
-                      )}
-                      {c.region && (
-                        <div>
-                          <dt className="inline opacity-60">
-                            {t("cong_f_region", "Región")}:{" "}
-                          </dt>
-                          <dd className="inline">{c.region}</dd>
-                        </div>
-                      )}
+                    <div className="space-y-1.5 text-sm text-jw-text-main">
+                      {/* 2. Personas en alta */}
+                      <p>
+                        <LineaRotulada
+                          rotulo={t("cong_personas_lbl", "Personas en alta")}
+                        >
+                          {c.personas}
+                        </LineaRotulada>
+                      </p>
+
+                      {/* 3. Dirección */}
                       {c.direccion && (
-                        <div className="sm:col-span-2">
-                          <dt className="inline opacity-60">
-                            {t("cong_f_direccion", "Dirección")}:{" "}
-                          </dt>
-                          <dd className="inline">{c.direccion}</dd>
-                        </div>
+                        <p className="break-words">
+                          <LineaRotulada
+                            rotulo={t("cong_f_direccion", "Dirección")}
+                          >
+                            {c.direccion}
+                          </LineaRotulada>
+                        </p>
                       )}
+
+                      {/* 4. Ciudad, partido, estado y país en una línea */}
+                      {ubicacion && <p className="break-words">{ubicacion}</p>}
+
+                      {/* 5. Código postal */}
                       {c.codigo_postal && (
-                        <div>
-                          <dt className="inline opacity-60">
-                            {t("cong_f_codigo_postal", "Código postal")}:{" "}
-                          </dt>
-                          <dd className="inline">{c.codigo_postal}</dd>
-                        </div>
+                        <p>
+                          <LineaRotulada
+                            rotulo={t("cong_f_codigo_postal", "Código postal")}
+                          >
+                            {c.codigo_postal}
+                          </LineaRotulada>
+                        </p>
                       )}
-                      <div>
-                        <dt className="inline opacity-60">
-                          {t("cong_f_zona", "Zona horaria")}:{" "}
-                        </dt>
-                        <dd className="inline">{c.zona_horaria}</dd>
-                      </div>
-                      <div>
-                        <dt className="inline opacity-60">
-                          {t("cong_personas_lbl", "Personas en alta")}:{" "}
-                        </dt>
-                        <dd className="inline">{c.personas}</dd>
-                      </div>
-                    </dl>
+
+                      {/* 6. Circuito, región y zona horaria */}
+                      <p className="flex flex-wrap gap-x-4 gap-y-1">
+                        {c.circuito && (
+                          <span>
+                            <LineaRotulada
+                              rotulo={t("cong_f_circuito", "Circuito")}
+                            >
+                              {c.circuito}
+                            </LineaRotulada>
+                          </span>
+                        )}
+                        {c.region && (
+                          <span>
+                            <LineaRotulada
+                              rotulo={t("cong_f_region", "Región")}
+                            >
+                              {c.region}
+                            </LineaRotulada>
+                          </span>
+                        )}
+                        <span>
+                          <LineaRotulada rotulo={t("cong_f_zona", "Zona horaria")}>
+                            {c.zona_horaria}
+                          </LineaRotulada>
+                        </span>
+                      </p>
+                    </div>
 
                     <ul
                       className="flex flex-wrap gap-2"
                       aria-label={t("cong_encargados", "Encargados generales")}
                     >
                       {roles.map(([tiene, clave, texto]) => (
-                        <li
-                          key={clave}
-                          className={`inline-flex items-center gap-1 text-xs rounded-full border px-2 py-1 text-jw-text-main ${
-                            tiene
-                              ? "border-green-600/40 bg-green-600/10"
-                              : "border-red-500/50 bg-red-500/10"
-                          }`}
-                        >
-                          {tiene ? (
-                            <Check className="w-3 h-3" />
-                          ) : (
-                            <X className="w-3 h-3" />
-                          )}
-                          {t(clave, texto)}
+                        <li key={clave}>
+                          <Etiqueta tono={tiene ? "ok" : "error"}>
+                            <span className="inline-flex items-center gap-1">
+                              {tiene ? (
+                                <Check className="w-3 h-3" aria-hidden="true" />
+                              ) : (
+                                <X className="w-3 h-3" aria-hidden="true" />
+                              )}
+                              {t(clave, texto)}
+                            </span>
+                          </Etiqueta>
                         </li>
                       ))}
                     </ul>
 
                     {!c.activa && !completa && (
-                      <p className="text-xs text-jw-text-main opacity-70">
+                      <p className="text-xs text-jw-texto-suave">
                         {t(
                           "cong_ayuda_habilitar",
                           "Para habilitarla hacen falta los tres encargados en estado ALTA.",
@@ -1060,7 +1071,7 @@ function AdminCongregacionesPage() {
             <h2 className="text-base font-medium text-jw-text-main">
               {t("cong_hist_titulo", "Historial de cambios")}
             </h2>
-            <p className="text-sm text-jw-text-main opacity-70">
+            <p className="text-sm text-jw-texto-suave">
               {t(
                 "cong_hist_subtitulo",
                 "Quién creó, corrigió, habilitó, deshabilitó o eliminó cada congregación.",
@@ -1095,7 +1106,7 @@ function AdminCongregacionesPage() {
             )}
 
             {!histCargando && !histError && hist.length === 0 && (
-              <p className="text-sm text-jw-text-main opacity-70">
+              <p className="text-sm text-jw-texto-suave">
                 {t("cong_hist_vacio", "Todavía no hay cambios registrados.")}
               </p>
             )}
@@ -1119,7 +1130,7 @@ function AdminCongregacionesPage() {
                           ? ` · ${h.congregacion_numero}`
                           : ""}
                       </p>
-                      <p className="text-xs text-jw-text-main opacity-60">
+                      <p className="text-xs text-jw-texto-tenue">
                         {h.actor_nombre}
                         {fechaLegible(h.creado_en)
                           ? ` · ${fechaLegible(h.creado_en)}`

@@ -23,7 +23,12 @@
  * P4 (sistema de diseño):
  *  - Encabezado (título, descripción, "Nuevo motivo" y notas) en EncabezadoPagina.
  *  - Filtros en su propia tarjeta, que en pantallas desde "sm" se queda fija
- *    arriba al desplazar (en celular no, para no ocupar la pantalla).
+ *    arriba al desplazar (en celular no, para no ocupar la pantalla). Va
+ *    pegada a la barra superior (top-16, igual que su alto) sobre una franja
+ *    de ancho completo que DESENFOCA lo que pasa por detrás, y la tarjeta tiene
+ *    otro color (tinte del acento, jw-hover) y sombra, para que no se confunda
+ *    con las tarjetas de los motivos. Con "reducir transparencia" la franja
+ *    es sólida.
  *  - El aviso de éxito flota arriba, es sólido y se cierra solo a los 6 s.
  *  - Sin resultados: estado vacío con ícono y una acción.
  *
@@ -186,8 +191,10 @@ function MotivosCatalogoPage() {
         </div>
       </EncabezadoPagina>
 
-      {/* Filtros: fijos arriba al desplazar (desde pantallas "sm") */}
-      <Tarjeta className="sm:sticky sm:top-20 z-20">
+      {/* Filtros: barra fija (desde "sm") pegada a la barra superior, sobre una
+          franja que desenfoca lo que pasa por detrás */}
+      <div className="sm:sticky sm:top-16 z-20 -mx-4 px-4 py-2 sm:-mx-6 sm:px-6 sm:backdrop-blur-lg sm:bg-jw-body/55 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-jw-body">
+      <section className="rounded-tarjeta border border-jw-foco/40 bg-jw-hover p-4 text-start text-jw-text-main shadow-flotante">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <CampoTexto
             id="mc-buscar"
@@ -224,7 +231,8 @@ function MotivosCatalogoPage() {
             </p>
           )}
         </div>
-      </Tarjeta>
+      </section>
+      </div>
 
       {/* Aviso de éxito: flota debajo de la barra superior y se cierra solo */}
       {aviso && (

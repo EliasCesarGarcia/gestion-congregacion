@@ -18,6 +18,13 @@
  * con Aviso y textos sin opacity-* (jw-texto-suave), para que todo se lea sobre
  * la foto de cualquier tema y horario.
  *
+ * FILAS: cada persona es una fila completa y clicable (el enlace del nombre
+ * se estira por toda la fila). El nombre va en tamaño de lectura (text-base,
+ * seminegrita). Al pasar el mouse, o al llegar con Tab, la fila se tiñe con el
+ * color de selección del tema (jw-hover) y muestra una barra de color al
+ * inicio; con Tab además lleva el anillo de foco. Colores solo de variables
+ * del tema: sirve en todos los temas y horarios.
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. Las rutas
  * /api/personas/* devuelven 403 a quien no tenga permiso.
  */
@@ -430,7 +437,7 @@ function PersonasPage() {
         {/* Estado de la carga */}
         {cargando && (
           <div className="flex justify-center py-6" role="status">
-            <Loader2 className="w-5 h-5 animate-spin text-jw-accent" />
+            <Loader2 className="w-5 h-5 animate-spin text-jw-foco" />
           </div>
         )}
 
@@ -439,7 +446,7 @@ function PersonasPage() {
         )}
 
         {!cargando && !resultado.error && resultado.personas.length === 0 && (
-          <p className="text-sm text-jw-texto-suave py-4 text-center">
+          <p className="text-sm text-jw-texto-suave py-4 text-start">
             {t(
               "per_sin_resultados",
               "No hay personas que coincidan con la búsqueda.",
@@ -456,9 +463,9 @@ function PersonasPage() {
               return (
                 <li
                   key={p.id}
-                  className="flex items-center gap-3 py-3"
+                  className="relative -mx-2 flex items-center gap-3 rounded-control px-2 py-3 transition-colors duration-150 ease-apple before:absolute before:inset-y-2 before:start-0 before:w-1 before:rounded-full before:bg-jw-foco before:opacity-0 before:transition-opacity before:content-[''] hover:bg-jw-hover hover:before:opacity-100 active:bg-jw-presionado has-[:focus-visible]:bg-jw-hover has-[:focus-visible]:before:opacity-100 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-jw-foco"
                 >
-                  <div className="w-10 h-10 rounded-full overflow-hidden bg-jw-fondo-campo border border-jw-border flex items-center justify-center text-xs font-medium text-jw-text-main shrink-0">
+                  <div className="w-11 h-11 rounded-full overflow-hidden bg-jw-fondo-campo border border-jw-border flex items-center justify-center text-sm font-medium text-jw-text-main shrink-0">
                     {p.foto_url ? (
                       <img
                         src={p.foto_url}
@@ -474,7 +481,7 @@ function PersonasPage() {
                   <div className="min-w-0 flex-1">
                     <Link
                       to={`/personas/${p.id}`}
-                      className={`block text-sm font-medium truncate hover:underline ${deBaja ? "text-jw-texto-suave" : "text-jw-text-main"}`}
+                      className={`block truncate text-base font-semibold outline-none after:absolute after:inset-0 after:content-[''] ${deBaja ? "text-jw-texto-suave" : "text-jw-text-main"}`}
                     >
                       {p.apellido} {p.nombre}
                     </Link>
