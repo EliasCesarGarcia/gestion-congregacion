@@ -255,22 +255,29 @@ export function AppProvider({ children }) {
 
   // --- PREFERENCIAS POR CUENTA (T3) ---
   // La cuenta guarda tema, tamaño de letra e idioma. Al entrar se aplican las de
-  // la cuenta; lo que la cuenta no tiene todavía se sube desde este navegador.
+  // la cuenta UNA sola vez por sesión; lo que la cuenta no tiene todavía se sube
+  // desde este navegador. Si la persona cambia algo mientras las preferencias
+  // están cargando, lo que eligió ella gana sobre lo que dice la cuenta.
   const { i18n } = useTranslation();
-  const idiomaActual = i18n.resolvedLanguage || i18n.language || "";
+  const idiomaActual = i18n.language || "";
   const [preferencias, setPreferencias] = useState(null);
   const [prefsListas, setPrefsListas] = useState(false);
 
+  const VACIAS = { tema: null, tamano_fuente: null, idioma: null };
   // Lo último que se sabe guardado en la cuenta (para no volver a mandarlo).
-  const sincronizado = useRef({ tema: null, tamano_fuente: null, idioma: null });
-  // Lo que hay en pantalla ahora (lo lee el efecto de carga sin depender de él).
-  const enPantalla = useRef({ tema: null, tamano_fuente: null, idioma: null });
+  const sincronizado = useRef({ ...VACIAS });
+  // Lo que hay en pantalla ahora (lo leen los efectos sin depender de ello).
+  const enPantalla = useRef({ ...VACIAS });
+  // true cuando ya se aplicó la cuenta en esta sesión (no se vuelve a aplicar).
+  const cuentaAplicada = useRef(false);
+  const i18nRef = useRef(i18n);
   useEffect(() => {
     enPantalla.current = {
       tema: userTheme,
       tamano_fuente: fontSize,
       idioma: idiomaActual,
     };
+    i18nRef.current = i18n;
   });
 
   // Para pantallas que guarden más preferencias (por ejemplo, notificaciones).
@@ -280,44 +287,54 @@ export function AppProvider({ children }) {
     return data;
   }, []);
 
-  // Carga inicial: cada vez que hay sesión (login o recarga con F5).
+  // Carga inicial: una vez por sesión (login o recarga con F5).
   useEffect(() => {
-    if (!hayUsuario) return;
+    if (!hayUsuario || cuentaAplicada.current) return;
     let cancelado = false;
+    const alIniciar = { ...enPantalla.current };
 
     axios
       .get("/api/me/preferencias")
       .then(({ data }) => {
-        if (cancelado) return;
-        const local = enPantalla.current;
-        const aplicar = { ...local };
+        if (cancelado || cuentaAplicada.current) return;
+        const ahora = enPantalla.current;
+        const aplicar = { ...ahora };
         const subir = {};
 
-        // Tema: manda la cuenta; si no existe en este navegador, se deja el actual.
-        if (data.tema) {
-          if (temaPorId(data.tema)) aplicar.tema = data.tema;
-        } else if (local.tema) {
-          subir.tema = local.tema;
-        }
-        // Tamaño de letra
-        if (data.tamano_fuente) {
-          if (TAMANOS_VALIDOS.includes(data.tamano_fuente)) {
-            aplicar.tamano_fuente = data.tamano_fuente;
-          }
-        } else if (local.tamano_fuente) {
-          subir.tamano_fuente = local.tamano_fuente;
-        }
-        // Idioma
-        if (data.idioma) aplicar.idioma = data.idioma;
-        else if (local.idioma) subir.idioma = local.idioma;
+        // ¿La persona lo cambió mientras se cargaba? (Un valor vacío al iniciar
+        // es "todavía no se sabía", por ejemplo el idioma antes de arrancar i18n.)
+        const cambioEnCarga = (clave) =>
+          !!alIniciar[clave] && ahora[clave] !== alIniciar[clave];
 
-        sincronizado.current = aplicar;
-        if (aplicar.tema !== local.tema) setUserTheme(aplicar.tema);
-        if (aplicar.tamano_fuente !== local.tamano_fuente) {
+        const resolver = (clave, esValido) => {
+          const cuenta = data[clave];
+          const local = ahora[clave];
+          if (cambioEnCarga(clave)) {
+            if (local) subir[clave] = local; // lo que eligió ella gana
+            return;
+          }
+          if (cuenta) {
+            if (esValido(cuenta)) aplicar[clave] = cuenta; // manda la cuenta
+          } else if (local) {
+            subir[clave] = local; // la cuenta no tenía nada: se sube el del navegador
+          }
+        };
+        resolver("tema", (v) => !!temaPorId(v));
+        resolver("tamano_fuente", (v) => TAMANOS_VALIDOS.includes(v));
+        resolver("idioma", () => true);
+
+        if (import.meta.env.DEV) {
+          console.info("[preferencias] cuenta:", data, "| pantalla:", ahora, "| se aplica:", aplicar, "| se sube:", subir);
+        }
+
+        cuentaAplicada.current = true;
+        sincronizado.current = { ...aplicar };
+        if (aplicar.tema !== ahora.tema) setUserTheme(aplicar.tema);
+        if (aplicar.tamano_fuente !== ahora.tamano_fuente) {
           setFontSize(aplicar.tamano_fuente);
         }
-        if (aplicar.idioma && aplicar.idioma !== local.idioma) {
-          i18n.changeLanguage(aplicar.idioma);
+        if (aplicar.idioma && aplicar.idioma !== ahora.idioma) {
+          i18nRef.current.changeLanguage(aplicar.idioma)?.catch(() => {});
         }
 
         setPreferencias(data);
@@ -341,15 +358,22 @@ export function AppProvider({ children }) {
 
     return () => {
       cancelado = true;
-      sincronizado.current = { tema: null, tamano_fuente: null, idioma: null };
-      setPrefsListas(false);
     };
-  }, [hayUsuario, i18n, setUserTheme, setFontSize]);
+  }, [hayUsuario, setUserTheme, setFontSize]);
+
+  // Al cerrar sesión se olvida lo aplicado: el próximo inicio de sesión vuelve
+  // a cargar las preferencias de su cuenta.
+  useEffect(() => {
+    if (hayUsuario) return;
+    cuentaAplicada.current = false;
+    sincronizado.current = { tema: null, tamano_fuente: null, idioma: null };
+    setPrefsListas(false);
+  }, [hayUsuario]);
 
   // Cada cambio de tema, tamaño o idioma se guarda en la cuenta (con una pausa
   // de casi un segundo, para no mandar un pedido por cada toque).
   useEffect(() => {
-    if (!hayUsuario || !prefsListas || !idiomaActual) return;
+    if (!hayUsuario || !prefsListas || !cuentaAplicada.current || !idiomaActual) return;
 
     const ahora = {
       tema: userTheme,
@@ -365,6 +389,7 @@ export function AppProvider({ children }) {
     if (Object.keys(cambios).length === 0) return;
 
     const espera = setTimeout(() => {
+      if (import.meta.env.DEV) console.info("[preferencias] se guarda:", cambios);
       axios
         .put("/api/me/preferencias", cambios)
         .then(() => {

@@ -39,6 +39,8 @@ import EditarPersonaPage from "./pages/EditarPersonaPage"; // Edición de person
 import GruposPage from "./pages/GruposPage"; // Grupos de la congregación
 import CargosPage from "./pages/CargosPage"; // Cargos de la congregación (solo superadmin)
 import MotivosCatalogoPage from "./pages/MotivosCatalogoPage"; // Panel de superadmin: motivos de personas y cargos
+import SitioAdminPage from "./pages/SitioAdminPage"; // Panel de superadmin: entrada a la administración del sitio
+import MigasAdmin from "./components/MigasAdmin"; // Ruta de migas de los paneles de administración
 
 function App() {
   // --- MOTOR PARALLAX LIMITADO (Suave, Inteligente y a prueba de fallos) ---
@@ -107,6 +109,9 @@ function App() {
     //flex-grow: Fuerza a este contenedor a ocupar todo el espacio entre Navbar y Footer.
     */}
       <main className="flex-grow w-full pt-16">
+        {/* Migas de los paneles de administración (solo superadmin) */}
+        <MigasAdmin />
+
         <Routes>
           {/* RUTA PÚBLICA: Acceso libre para autenticación */}
           <Route
@@ -415,6 +420,23 @@ function App() {
                   />
                 </Helmet>
                 <MotivosCatalogoPage />
+              </RutaProtegida>
+            }
+          />
+
+          {/* Panel de superadmin: pantalla de entrada a la administración del sitio */}
+          <Route
+            path="/admin/sitio"
+            element={
+              <RutaProtegida>
+                <Helmet>
+                  <title>Administración del Sitio | Configuración</title>
+                  <meta
+                    name="description"
+                    content="Paneles de administración del sistema (solo superadmin)."
+                  />
+                </Helmet>
+                <SitioAdminPage />
               </RutaProtegida>
             }
           />

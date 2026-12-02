@@ -10,6 +10,11 @@
  * text-jw-text-light (AppContext lo corrige si el color del tema no se lee),
  * las separaciones y fondos al pasar el puntero salen de ese mismo color, y
  * "Cerrar sesión" usa el token --color-jw-peligro.
+ *
+ * T4 (paso 1): para el superadmin, "Configuración" pasa a ser un grupo
+ * desplegable con dos opciones: "Mis preferencias" (/configuracion) y
+ * "Administración del sitio" (/admin/sitio). El resto de las personas sigue
+ * viendo "Configuración" como acceso directo, sin submenú.
  */
 
 // --- IMPORTACIONES DE LIBRERÍAS ---
@@ -43,6 +48,7 @@ import {
   ListChecks,
   Cog,
   ChevronDown,
+  LayoutDashboard,
 } from "lucide-react";
 
 // Texto de versión que se muestra al pie del menú lateral
@@ -128,6 +134,30 @@ function Navbar() {
       : []),
   ];
 
+  // "Configuración": para el superadmin es un grupo con dos opciones; para el
+  // resto, un acceso directo a sus preferencias (la URL /configuracion no cambia).
+  const entradaConfiguracion = permisos.es_superadmin
+    ? {
+        id: "config",
+        icon: <Settings />,
+        label: t("nav_config", "Configuración"),
+        items: [
+          {
+            to: "/configuracion",
+            label: t("nav_config_prefs", "Mis preferencias"),
+          },
+          {
+            to: "/admin/sitio",
+            label: t("nav_config_sitio", "Administración del sitio"),
+          },
+        ],
+      }
+    : {
+        to: "/configuracion",
+        icon: <Settings />,
+        label: t("nav_config", "Configuración"),
+      };
+
   // Parte de la cuenta y la ayuda, separada del resto por una línea
   const entradasCuenta = [
     {
@@ -145,11 +175,7 @@ function Navbar() {
       icon: <User />,
       label: t("nav_profile", "Mi Perfil"),
     },
-    {
-      to: "/configuracion",
-      icon: <Settings />,
-      label: t("nav_config", "Configuración"),
-    },
+    entradaConfiguracion,
   ];
 
   // Estados locales para el control de apertura de menús
@@ -217,6 +243,8 @@ function Navbar() {
       return t("nav_help_contact", "Centro de Ayuda y Contacto");
     if (location.pathname === "/configuracion")
       return t("nav_config", "Configuración");
+    if (location.pathname === "/admin/sitio")
+      return t("nav_config_sitio", "Administración del sitio");
     if (location.pathname === "/admin/modulos")
       return t("nav_admin_modules", "Módulos del sistema");
     if (location.pathname.startsWith("/personas"))
@@ -283,6 +311,8 @@ function Navbar() {
     if (location.pathname === "/contacto") return <Globe className={size} />;
     if (location.pathname === "/configuracion")
       return <Settings className={size} />;
+    if (location.pathname === "/admin/sitio")
+      return <LayoutDashboard className={size} />;
     if (location.pathname === "/admin/modulos")
       return <SlidersHorizontal className={size} />;
     if (location.pathname === "/admin/encargados")
