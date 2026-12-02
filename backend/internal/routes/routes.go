@@ -111,6 +111,10 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	// Lo propio de cada persona: solo su ficha y sus historiales.
 	mux.Handle("GET /api/me/ficha", protegida(http.HandlerFunc(handlers.MiFichaHandler(svc))))
 	mux.Handle("GET /api/me/historial", protegida(http.HandlerFunc(handlers.MiHistorialHandler(svc))))
+	// Preferencias por cuenta (2026-12-01, T3): tema, tamaño de letra, idioma y notificaciones.
+	// Rigen en todos los dispositivos de la persona; si difieren con el navegador, manda la cuenta.
+	mux.Handle("GET /api/me/preferencias", protegida(http.HandlerFunc(handlers.GetPreferenciasHandler(svc))))
+	mux.Handle("PUT /api/me/preferencias", protegida(http.HandlerFunc(handlers.GuardarPreferenciasHandler(svc))))
 
 	// Módulos y encargados (2026-10-24): ver los míos; asignar y quitar solo encargados generales o superadmin
 	mux.Handle("GET /api/me", protegida(http.HandlerFunc(handlers.MeHandler())))

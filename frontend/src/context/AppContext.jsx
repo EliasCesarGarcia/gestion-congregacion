@@ -26,6 +26,14 @@
  * permite volver al horario real con un clic. Así no se confunde con un error
  * de los temas cuando el fondo no cambia de horario. No existe en producción.
  *
+ * T3 (preferencias por cuenta): tema, tamaño de letra e idioma se guardan en la
+ * cuenta (GET y PUT /api/me/preferencias) y rigen en todos los dispositivos.
+ * Al iniciar sesión se aplican las de la cuenta (si difieren con las del
+ * navegador, manda la cuenta); lo que la cuenta todavía no tiene se sube desde
+ * el navegador. Cada cambio se guarda con una pausa corta. localStorage sigue
+ * como caché y para el login (sin cuenta). Si el servidor no responde, la
+ * pantalla funciona igual con lo guardado en el navegador.
+ *
  * T1 (controles): tres tokens nuevos, calculados en lib/controles.js:
  * --color-jw-campo-fondo (fondo casi blanco con tinte del acento),
  * --color-jw-campo-texto (texto oscuro sobre ese fondo) y
@@ -52,8 +60,10 @@ import React, {
   useCallback,
   useLayoutEffect,
   useMemo,
+  useRef,
 } from "react";
 import { Helmet } from "react-helmet-async";
+import { useTranslation } from "react-i18next";
 import {
   TEMA_POR_DEFECTO,
   resolverTema,
@@ -243,6 +253,131 @@ export function AppProvider({ children }) {
     ? userThemeGuardado
     : TEMA_POR_DEFECTO;
 
+  // --- PREFERENCIAS POR CUENTA (T3) ---
+  // La cuenta guarda tema, tamaño de letra e idioma. Al entrar se aplican las de
+  // la cuenta; lo que la cuenta no tiene todavía se sube desde este navegador.
+  const { i18n } = useTranslation();
+  const idiomaActual = i18n.resolvedLanguage || i18n.language || "";
+  const [preferencias, setPreferencias] = useState(null);
+  const [prefsListas, setPrefsListas] = useState(false);
+
+  // Lo último que se sabe guardado en la cuenta (para no volver a mandarlo).
+  const sincronizado = useRef({ tema: null, tamano_fuente: null, idioma: null });
+  // Lo que hay en pantalla ahora (lo lee el efecto de carga sin depender de él).
+  const enPantalla = useRef({ tema: null, tamano_fuente: null, idioma: null });
+  useEffect(() => {
+    enPantalla.current = {
+      tema: userTheme,
+      tamano_fuente: fontSize,
+      idioma: idiomaActual,
+    };
+  });
+
+  // Para pantallas que guarden más preferencias (por ejemplo, notificaciones).
+  const guardarPreferencias = useCallback(async (parcial) => {
+    const { data } = await axios.put("/api/me/preferencias", parcial);
+    setPreferencias(data);
+    return data;
+  }, []);
+
+  // Carga inicial: cada vez que hay sesión (login o recarga con F5).
+  useEffect(() => {
+    if (!hayUsuario) return;
+    let cancelado = false;
+
+    axios
+      .get("/api/me/preferencias")
+      .then(({ data }) => {
+        if (cancelado) return;
+        const local = enPantalla.current;
+        const aplicar = { ...local };
+        const subir = {};
+
+        // Tema: manda la cuenta; si no existe en este navegador, se deja el actual.
+        if (data.tema) {
+          if (temaPorId(data.tema)) aplicar.tema = data.tema;
+        } else if (local.tema) {
+          subir.tema = local.tema;
+        }
+        // Tamaño de letra
+        if (data.tamano_fuente) {
+          if (TAMANOS_VALIDOS.includes(data.tamano_fuente)) {
+            aplicar.tamano_fuente = data.tamano_fuente;
+          }
+        } else if (local.tamano_fuente) {
+          subir.tamano_fuente = local.tamano_fuente;
+        }
+        // Idioma
+        if (data.idioma) aplicar.idioma = data.idioma;
+        else if (local.idioma) subir.idioma = local.idioma;
+
+        sincronizado.current = aplicar;
+        if (aplicar.tema !== local.tema) setUserTheme(aplicar.tema);
+        if (aplicar.tamano_fuente !== local.tamano_fuente) {
+          setFontSize(aplicar.tamano_fuente);
+        }
+        if (aplicar.idioma && aplicar.idioma !== local.idioma) {
+          i18n.changeLanguage(aplicar.idioma);
+        }
+
+        setPreferencias(data);
+        setPrefsListas(true);
+
+        if (Object.keys(subir).length > 0) {
+          axios
+            .put("/api/me/preferencias", subir)
+            .then((resp) => {
+              if (!cancelado) setPreferencias(resp.data);
+            })
+            .catch(() => {
+              /* se reintenta con el próximo cambio */
+            });
+        }
+      })
+      .catch(() => {
+        // Sin respuesta del servidor: se sigue con lo del navegador y NO se
+        // guarda nada en la cuenta (así no se pisa con valores de otro equipo).
+      });
+
+    return () => {
+      cancelado = true;
+      sincronizado.current = { tema: null, tamano_fuente: null, idioma: null };
+      setPrefsListas(false);
+    };
+  }, [hayUsuario, i18n, setUserTheme, setFontSize]);
+
+  // Cada cambio de tema, tamaño o idioma se guarda en la cuenta (con una pausa
+  // de casi un segundo, para no mandar un pedido por cada toque).
+  useEffect(() => {
+    if (!hayUsuario || !prefsListas || !idiomaActual) return;
+
+    const ahora = {
+      tema: userTheme,
+      tamano_fuente: fontSize,
+      idioma: idiomaActual,
+    };
+    const cambios = {};
+    Object.keys(ahora).forEach((clave) => {
+      if (ahora[clave] !== sincronizado.current[clave]) {
+        cambios[clave] = ahora[clave];
+      }
+    });
+    if (Object.keys(cambios).length === 0) return;
+
+    const espera = setTimeout(() => {
+      axios
+        .put("/api/me/preferencias", cambios)
+        .then(() => {
+          sincronizado.current = { ...sincronizado.current, ...cambios };
+        })
+        .catch(() => {
+          /* queda en el navegador; se reintenta con el próximo cambio */
+        });
+    }, 800);
+
+    return () => clearTimeout(espera);
+  }, [hayUsuario, prefsListas, userTheme, fontSize, idiomaActual]);
+
   // LÓGICA DE TIEMPO: Determina si es Mañana, Tarde o Noche
   const getCurrentTimeOfDay = useCallback(() => {
     const hour = new Date().getHours();
@@ -416,6 +551,8 @@ export function AppProvider({ children }) {
         setUserTheme,
         fontSize,
         setFontSize,
+        preferencias,
+        guardarPreferencias,
       }}
     >
       {currentImages && (
