@@ -40,7 +40,8 @@ import GruposPage from "./pages/GruposPage"; // Grupos de la congregación
 import CargosPage from "./pages/CargosPage"; // Cargos de la congregación (solo superadmin)
 import MotivosCatalogoPage from "./pages/MotivosCatalogoPage"; // Panel de superadmin: motivos de personas y cargos
 import SitioAdminPage from "./pages/SitioAdminPage"; // Panel de superadmin: entrada a la administración del sitio
-import MigasAdmin from "./components/MigasAdmin"; // Ruta de migas de los paneles de administración
+import MigasAdmin from "./components/MigasAdmin"; // Ruta de migas de administración y gestión de personas
+import ScrollArriba from "./components/ScrollArriba"; // Cada pantalla nueva empieza desde arriba
 
 function App() {
   // --- MOTOR PARALLAX LIMITADO (Suave, Inteligente y a prueba de fallos) ---
@@ -109,7 +110,10 @@ function App() {
     //flex-grow: Fuerza a este contenedor a ocupar todo el espacio entre Navbar y Footer.
     */}
       <main className="flex-grow w-full pt-16">
-        {/* Migas de los paneles de administración (solo superadmin) */}
+        {/* Cada pantalla nueva empieza desde arriba */}
+        <ScrollArriba />
+
+        {/* Migas de administración y de "Gestión de personas" */}
         <MigasAdmin />
 
         <Routes>

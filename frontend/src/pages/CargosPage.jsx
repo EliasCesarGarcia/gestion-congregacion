@@ -33,6 +33,10 @@
  * opacity-* (jw-texto-suave), para que todo se lea sobre la foto de cualquier
  * tema y horario.
  *
+ * Nombre de la congregación (T4): bloque destacado y centrado con el nombre
+ * grande y el número entre paréntesis. Solo el superadmin ve, debajo, el id de
+ * la base de datos (sin paréntesis ni rótulo). Si se vuelve de "Nueva persona", muestra su aviso arriba.
+ *
  * Migas (T4): "Gestión de personas › Cargos de la congregación" arriba.
  * "Cargar una persona nueva" abre /personas/nueva con ?volver=cargos para que
  * el botón de volver regrese a esta pantalla.
@@ -43,7 +47,7 @@
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { Landmark, Loader2, Phone, Plus } from "lucide-react";
@@ -53,6 +57,7 @@ import Etiqueta from "../components/ui/Etiqueta";
 import Aviso from "../components/ui/Aviso";
 import EncabezadoPagina from "../components/ui/EncabezadoPagina";
 import Migas from "../components/ui/Migas";
+import { useRestaurarPosicion } from "../hooks/useRestaurarPosicion";
 import LineaRotulada from "../components/ui/LineaRotulada";
 import CambiarCargos from "../components/personas/CambiarCargos";
 import CargarPeriodoAnterior from "../components/personas/CargarPeriodoAnterior";
@@ -222,6 +227,7 @@ function TitularCargo({ titular: p }) {
 function CargosPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const { permisos, user } = useContext(AppContext);
   const esSuper = !!permisos.es_superadmin;
@@ -246,11 +252,24 @@ function CargosPage() {
   // corrección se vuelve a pedir sumando 1 a `recarga`. ---
   const [datos, setDatos] = useState({ clave: "", data: null, error: "" });
   const [recarga, setRecarga] = useState(0);
-  const [mensaje, setMensaje] = useState("");
+  // Si se vuelve de "Nueva persona", llega un aviso en el estado de la navegación.
+  const [mensaje, setMensaje] = useState(() => location.state?.aviso || "");
   // Período que se está corrigiendo: { rol, fila } o null.
   const [corrigiendo, setCorrigiendo] = useState(null);
   const clave = `${congregacionId}:${recarga}`;
   const cargando = listo && datos.clave !== clave;
+
+  // El aviso que llegó con la navegación se muestra una vez: se borra del
+  // historial para que no reaparezca al recargar la página.
+  useEffect(() => {
+    if (location.state?.aviso) {
+      navigate(
+        { pathname: location.pathname, search: location.search },
+        { replace: true, state: null },
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Lista de congregaciones para el selector (solo el superadmin; todas,
   // habilitadas o no). Si la sesión no trae congregación, se elige la primera.
@@ -302,6 +321,9 @@ function CargosPage() {
     return () => control.abort();
   }, [listo, congregacionId, clave, t]);
 
+  // Al volver de "Nueva persona", vuelve al lugar donde estaba el botón.
+  useRestaurarPosicion("scroll:cargos", !cargando && !datos.error && !!datos.data);
+
   if (!permisos.cargado) {
     return (
       <div className="flex justify-center py-16" role="status">
@@ -319,6 +341,11 @@ function CargosPage() {
   const nombreCong =
     elegida?.nombre ||
     (congregacionId === user?.congregacion_id ? user?.congregacion_nombre : "") ||
+    "";
+
+  const numeroCong =
+    elegida?.numero_congregacion ||
+    (congregacionId === user?.congregacion_id ? user?.numero_congregacion : "") ||
     "";
 
   const data = !cargando && !datos.error ? datos.data : null;
@@ -349,6 +376,26 @@ function CargosPage() {
           "Coordinador, secretario y servicio. Una congregación solo se habilita con los tres cubiertos.",
         )}
       >
+        {nombreCong && (
+          <div className="mx-auto w-full max-w-md rounded-control border border-jw-borde-suave bg-jw-fondo-campo px-4 py-3 text-center">
+            <p className="text-xl font-semibold leading-tight text-jw-text-main break-words">
+              {nombreCong}
+              {numeroCong && (
+                <span dir="ltr" className="ms-2 font-medium text-jw-texto-suave">
+                  ({numeroCong})
+                </span>
+              )}
+            </p>
+            {esSuper && congregacionId && (
+              <p
+                dir="ltr"
+                className="mt-1 text-xs text-jw-texto-suave break-all tabular-nums"
+              >
+                {congregacionId}
+              </p>
+            )}
+          </div>
+        )}
         {elegida && (
           <div className="flex justify-center">
             <Etiqueta tono={elegida.activa ? "ok" : "neutro"}>
@@ -358,7 +405,7 @@ function CargosPage() {
             </Etiqueta>
           </div>
         )}
-        {esSuper ? (
+        {esSuper && (
         <div className="mx-auto w-full max-w-sm">
           <CampoSelect
             id="car-congregacion"
@@ -391,16 +438,6 @@ function CargosPage() {
             ))}
           </CampoSelect>
         </div>
-        ) : (
-          nombreCong && (
-            <div className="mx-auto w-full max-w-sm">
-              <p className="text-sm text-jw-text-main">
-                <LineaRotulada rotulo={t("per_congregacion", "Congregación")}>
-                  {nombreCong}
-                </LineaRotulada>
-              </p>
-            </div>
-          )
         )}
       </EncabezadoPagina>
 

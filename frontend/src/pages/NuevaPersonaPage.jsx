@@ -12,19 +12,22 @@
  * nueva. Las reglas están en lib/validaciones.js (las mismas del backend).
  *
  * VOLVER: por defecto vuelve a /personas. Si llega con ?volver=cargos (desde
- * "Cargos de la congregación"), el enlace de arriba y "Cancelar" vuelven a esa
- * pantalla (el superadmin, a la misma congregación que estaba viendo).
+ * "Cargos de la congregación"), el botón "Volver a ..." de arriba y "Cancelar"
+ * vuelven a esa pantalla (el superadmin, a la misma congregación que estaba
+ * viendo) y, al dar de alta a la persona, también se vuelve a cargos con un
+ * aviso (en vez de abrir su ficha).
  *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla; el backend decide.
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Boton from "../components/ui/Boton";
+import BotonVolver from "../components/ui/BotonVolver";
 import Confirmacion from "../components/ui/Confirmacion";
 import FormularioPersona from "../components/personas/FormularioPersona";
 import { FORM_PERSONA_VACIO } from "../config/personasConfig";
@@ -249,6 +252,19 @@ function NuevaPersonaPage() {
     setConfirmar((c) => ({ ...c, enviando: true, error: "" }));
     try {
       const { data } = await axios.post("/api/personas/crear", armarCuerpo());
+      if (volverACargos) {
+        // Se vuelve a cargos (que lo muestra como aviso) en vez de abrir la ficha.
+        navigate(rutaVolver, {
+          state: {
+            restaurarScroll: true,
+            aviso: t("per_alta_ok_cargos", {
+              defaultValue: "Se dio de alta a {{nombre}}.",
+              nombre: `${valores.apellido.trim()} ${valores.nombre.trim()}`,
+            }),
+          },
+        });
+        return;
+      }
       navigate(data?.id ? `/personas/${data.id}` : "/personas");
     } catch (err) {
       setConfirmar({
@@ -286,15 +302,14 @@ function NuevaPersonaPage() {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
-      <Link
+      <BotonVolver
         to={rutaVolver}
-        className="inline-flex items-center gap-1 text-sm text-jw-text-main opacity-70 hover:opacity-100"
-      >
-        <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
-        {volverACargos
-          ? t("car_titulo", "Cargos de la congregación")
-          : t("per_volver", "Personas")}
-      </Link>
+        destino={
+          volverACargos
+            ? t("car_titulo", "Cargos de la congregación")
+            : t("per_volver", "Personas")
+        }
+      />
 
       <div>
         <h1 className="text-xl font-semibold text-jw-text-main">
@@ -334,7 +349,12 @@ function NuevaPersonaPage() {
         />
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          <Boton variante="suave" onClick={() => navigate(rutaVolver)}>
+          <Boton
+            variante="suave"
+            onClick={() =>
+              navigate(rutaVolver, { state: { restaurarScroll: true } })
+            }
+          >
             {t("ui_cancelar", "Cancelar")}
           </Boton>
           <Boton type="submit">{t("per_dar_alta", "Dar de alta")}</Boton>
