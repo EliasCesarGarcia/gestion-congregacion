@@ -2,7 +2,8 @@
  * ARCHIVO: CargosPage.jsx
  * UBICACIÓN: frontend/src/pages/CargosPage.jsx
  * DESCRIPCIÓN: Cargos de una congregación: coordinador, secretario y servicio.
- * Ruta: /admin/cargos. SOLO la ve el superadmin.
+ * Ruta: /admin/cargos. La ven el superadmin y quien hoy es coordinador,
+ * secretario o servicio (T4).
  *
  * Muestra los tres cargos de la congregación elegida (titular, contacto,
  * Desde, Hasta y tiempo en el cargo), avisa si alguno está vacante, permite
@@ -11,9 +12,11 @@
  * CargarPeriodoAnterior), y muestra el historial de cada cargo (componente
  * HistorialCargo) con un botón "Corregir" en cada período (CorregirCargo).
  *
- * CONGREGACIÓN: el selector arranca en `?congregacion=` o, si no viene, en la
- * del superadmin. Muestra todas (habilitadas o no) y NUNCA mezcla
- * congregaciones: todo lo que se ve es de la elegida.
+ * CONGREGACIÓN: el SUPERADMIN ve un selector que arranca en `?congregacion=` o,
+ * si no viene, en la suya; muestra todas (habilitadas o no). Los ancianos
+ * (coordinador, secretario y servicio) NO ven selector: entran directo a SU
+ * congregación (se muestra su nombre) y el servidor ignora cualquier otra.
+ * Nunca se mezclan congregaciones: todo lo que se ve es de la elegida.
  *
  * Backend: GET /api/admin/cargos?congregacion_id= -> { congregacion_id,
  * completos, cargos: [{ rol, titular, historial }] }. Siempre vienen los tres
@@ -30,8 +33,13 @@
  * opacity-* (jw-texto-suave), para que todo se lea sobre la foto de cualquier
  * tema y horario.
  *
- * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. El backend
- * devuelve 403 a quien no sea superadmin.
+ * Migas (T4): "Gestión de personas › Cargos de la congregación" arriba.
+ * "Cargar una persona nueva" abre /personas/nueva con ?volver=cargos para que
+ * el botón de volver regrese a esta pantalla.
+ *
+ * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. El backend devuelve
+ * 403 a quien no sea superadmin ni coordinador, secretario o servicio, y a un
+ * anciano que pida una congregación que no es la suya.
  */
 
 import { useContext, useEffect, useState } from "react";
@@ -44,6 +52,7 @@ import Boton from "../components/ui/Boton";
 import Etiqueta from "../components/ui/Etiqueta";
 import Aviso from "../components/ui/Aviso";
 import EncabezadoPagina from "../components/ui/EncabezadoPagina";
+import Migas from "../components/ui/Migas";
 import LineaRotulada from "../components/ui/LineaRotulada";
 import CambiarCargos from "../components/personas/CambiarCargos";
 import CargarPeriodoAnterior from "../components/personas/CargarPeriodoAnterior";
@@ -215,14 +224,21 @@ function CargosPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { permisos, user } = useContext(AppContext);
-  const autorizado = permisos.cargado && !!permisos.es_superadmin;
+  const esSuper = !!permisos.es_superadmin;
+  const autorizado =
+    permisos.cargado && (esSuper || !!permisos.es_encargado_general);
 
-  // --- Congregación (arranca en `?congregacion=` o en la del superadmin) ---
+  // --- Congregación ---
+  // El superadmin elige (arranca en `?congregacion=` o en la suya). Los demás
+  // trabajan siempre con la suya, sin selector.
   const [congregaciones, setCongregaciones] = useState([]);
   const [errorCong, setErrorCong] = useState(false);
-  const [congregacionId, setCongregacionId] = useState(
+  const [congregacionElegida, setCongregacionElegida] = useState(
     params.get("congregacion") || user?.congregacion_id || "",
   );
+  const congregacionId = esSuper
+    ? congregacionElegida
+    : user?.congregacion_id || "";
   const listo = autorizado && congregacionId !== "";
 
   // --- Cargos. `clave` dice a qué pedido pertenecen los datos (si no
@@ -236,10 +252,10 @@ function CargosPage() {
   const clave = `${congregacionId}:${recarga}`;
   const cargando = listo && datos.clave !== clave;
 
-  // Lista de congregaciones para el selector (todas, habilitadas o no). Si la
-  // sesión no trae congregación, se elige la primera de la lista.
+  // Lista de congregaciones para el selector (solo el superadmin; todas,
+  // habilitadas o no). Si la sesión no trae congregación, se elige la primera.
   useEffect(() => {
-    if (!autorizado) return;
+    if (!autorizado || !esSuper) return;
     const control = new AbortController();
     axios
       .get("/api/admin/congregaciones", {
@@ -252,13 +268,13 @@ function CargosPage() {
           : [];
         setCongregaciones(filas);
         setErrorCong(false);
-        setCongregacionId((actual) => actual || filas[0]?.id || "");
+        setCongregacionElegida((actual) => actual || filas[0]?.id || "");
       })
       .catch((err) => {
         if (!axios.isCancel(err)) setErrorCong(true);
       });
     return () => control.abort();
-  }, [autorizado]);
+  }, [autorizado, esSuper]);
 
   // Los tres cargos de la congregación elegida; el pedido viejo se cancela.
   useEffect(() => {
@@ -318,6 +334,13 @@ function CargosPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6 text-start">
+      <Migas
+        items={[
+          { label: t("nav_group_personas", "Gestión de personas") },
+          { label: t("car_titulo", "Cargos de la congregación") },
+        ]}
+      />
+
       <EncabezadoPagina
         icono={Landmark}
         titulo={t("car_titulo", "Cargos de la congregación")}
@@ -335,13 +358,14 @@ function CargosPage() {
             </Etiqueta>
           </div>
         )}
+        {esSuper ? (
         <div className="mx-auto w-full max-w-sm">
           <CampoSelect
             id="car-congregacion"
             label={t("per_congregacion", "Congregación")}
             value={congregacionId}
             onChange={(e) => {
-              setCongregacionId(e.target.value);
+              setCongregacionElegida(e.target.value);
               setMensaje("");
               setCorrigiendo(null);
             }}
@@ -367,6 +391,17 @@ function CargosPage() {
             ))}
           </CampoSelect>
         </div>
+        ) : (
+          nombreCong && (
+            <div className="mx-auto w-full max-w-sm">
+              <p className="text-sm text-jw-text-main">
+                <LineaRotulada rotulo={t("per_congregacion", "Congregación")}>
+                  {nombreCong}
+                </LineaRotulada>
+              </p>
+            </div>
+          )
+        )}
       </EncabezadoPagina>
 
       {mensaje && (
@@ -430,7 +465,7 @@ function CargosPage() {
               icono={Plus}
               onClick={() =>
                 navigate(
-                  `/personas/nueva?congregacion=${encodeURIComponent(congregacionId)}`,
+                  `/personas/nueva?congregacion=${encodeURIComponent(congregacionId)}&volver=cargos`,
                 )
               }
             >

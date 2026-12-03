@@ -428,7 +428,7 @@ function CargarPeriodoAnterior({ congregacionId, cargos, onListo }) {
                 onClick={() => {
                   cerrar();
                   navigate(
-                    `/personas/nueva?congregacion=${encodeURIComponent(congregacionId)}`,
+                    `/personas/nueva?congregacion=${encodeURIComponent(congregacionId)}&volver=cargos`,
                   );
                 }}
               >

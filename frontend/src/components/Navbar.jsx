@@ -11,6 +11,11 @@
  * las separaciones y fondos al pasar el puntero salen de ese mismo color, y
  * "Cerrar sesión" usa el token --color-jw-peligro.
  *
+ * T4 (cargos): el grupo "Administración" desapareció. "Cargos de la congregación"
+ * está en "Gestión de personas" (lo ven superadmin, coordinador, secretario y
+ * servicio) y el resto de la administración, en Configuración > Administración
+ * del sitio (solo superadmin).
+ *
  * T4 (paso 1): para el superadmin, "Configuración" pasa a ser un grupo
  * desplegable con dos opciones: "Mis preferencias" (/configuracion) y
  * "Administración del sitio" (/admin/sitio). El resto de las personas sigue
@@ -46,7 +51,6 @@ import {
   Users,
   Briefcase,
   ListChecks,
-  Cog,
   ChevronDown,
   LayoutDashboard,
 } from "lucide-react";
@@ -93,45 +97,17 @@ function Navbar() {
                 to: "/admin/encargados",
                 label: t("nav_admin_encargados", "Encargados de departamentos"),
               },
-            ],
-          },
-        ]
-      : []),
-    // Solo se muestra al superadmin (el backend igual valida cada ruta)
-    ...(permisos.es_superadmin
-      ? [
-          {
-            id: "admin",
-            icon: <Cog />,
-            label: t("nav_group_admin", "Administración"),
-            items: [
               {
                 to: "/admin/cargos",
                 label: t("nav_admin_cargos", "Cargos de la congregación"),
               },
-              {
-                to: "/admin/congregaciones",
-                label: t("nav_admin_congregaciones", "Congregaciones"),
-              },
-              {
-                to: "/admin/catalogo-motivos",
-                label: t(
-                  "nav_admin_catalogo_motivos",
-                  "Motivos de personas y cargos",
-                ),
-              },
-              {
-                to: "/admin/motivos",
-                label: t("nav_admin_motivos", "Motivos de puestos"),
-              },
-              {
-                to: "/admin/modulos",
-                label: t("nav_admin_modules", "Módulos del sistema"),
-              },
             ],
           },
         ]
       : []),
+    // El resto de la administración (congregaciones, motivos, módulos) ya no
+    // tiene grupo propio: el superadmin entra por Configuración > Administración
+    // del sitio.
   ];
 
   // "Configuración": para el superadmin es un grupo con dos opciones; para el

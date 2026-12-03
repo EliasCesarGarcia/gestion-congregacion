@@ -7,8 +7,9 @@
  * vez encima de las rutas: las páginas no necesitan cambiar.
  *
  * Solo aparece para el superadmin y solo en los paneles de la lista RUTAS.
- * (/admin/encargados no está: es de "Gestión de personas" y lo usan también
- * los encargados generales.) Para sumar un panel nuevo: agregar una línea.
+ * (/admin/encargados y /admin/cargos no están: son de "Gestión de personas" y
+ * los usan también los encargados generales; /admin/cargos dibuja sus propias
+ * migas dentro de la página.) Para sumar un panel nuevo: agregar una línea.
  *
  * La pantalla de entrada (/admin/sitio) dibuja sus propias migas.
  */
@@ -21,7 +22,6 @@ import Migas from "./ui/Migas";
 
 // ruta -> [clave de traducción, texto en español]
 const RUTAS = {
-  "/admin/cargos": ["nav_admin_cargos", "Cargos de la congregación"],
   "/admin/congregaciones": ["nav_admin_congregaciones", "Congregaciones"],
   "/admin/catalogo-motivos": [
     "nav_admin_catalogo_motivos",

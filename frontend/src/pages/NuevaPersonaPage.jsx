@@ -11,6 +11,10 @@
  * confirmación -> POST /api/personas/crear -> se abre la ficha de la persona
  * nueva. Las reglas están en lib/validaciones.js (las mismas del backend).
  *
+ * VOLVER: por defecto vuelve a /personas. Si llega con ?volver=cargos (desde
+ * "Cargos de la congregación"), el enlace de arriba y "Cancelar" vuelven a esa
+ * pantalla (el superadmin, a la misma congregación que estaba viendo).
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla; el backend decide.
  */
 
@@ -57,6 +61,17 @@ function NuevaPersonaPage() {
   const esSuper = !!permisos.es_superadmin;
   const autorizado =
     permisos.cargado && (esSuper || permisos.es_encargado_general);
+
+  // A dónde se vuelve (solo el valor exacto "cargos" cambia el destino).
+  const volverACargos = params.get("volver") === "cargos";
+  const congregacionDeOrigen = params.get("congregacion");
+  const rutaVolver = volverACargos
+    ? `/admin/cargos${
+        esSuper && congregacionDeOrigen
+          ? `?congregacion=${encodeURIComponent(congregacionDeOrigen)}`
+          : ""
+      }`
+    : "/personas";
 
   const [valores, setValores] = useState(() => ({
     ...FORM_PERSONA_VACIO,
@@ -272,11 +287,13 @@ function NuevaPersonaPage() {
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
       <Link
-        to="/personas"
+        to={rutaVolver}
         className="inline-flex items-center gap-1 text-sm text-jw-text-main opacity-70 hover:opacity-100"
       >
         <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
-        {t("per_volver", "Personas")}
+        {volverACargos
+          ? t("car_titulo", "Cargos de la congregación")
+          : t("per_volver", "Personas")}
       </Link>
 
       <div>
@@ -317,7 +334,7 @@ function NuevaPersonaPage() {
         />
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          <Boton variante="suave" onClick={() => navigate("/personas")}>
+          <Boton variante="suave" onClick={() => navigate(rutaVolver)}>
             {t("ui_cancelar", "Cancelar")}
           </Boton>
           <Boton type="submit">{t("per_dar_alta", "Dar de alta")}</Boton>

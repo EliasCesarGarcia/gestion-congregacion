@@ -7,6 +7,9 @@
  * apilan. Si la persona no es superadmin, vuelve al inicio (la seguridad real
  * la decide el backend en cada ruta).
  *
+ * "Cargos de la congregación" ya no está acá: está en el menú "Gestión de
+ * personas" porque también lo usan los ancianos de cada congregación.
+ *
  * Para sumar un panel nuevo: agregar un objeto a la lista `paneles`.
  *
  * Reglas del proyecto: texto al inicio (solo el encabezado va centrado), textos
@@ -17,7 +20,6 @@ import { useContext } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  Briefcase,
   Building2,
   ChevronRight,
   LayoutDashboard,
@@ -45,15 +47,6 @@ function SitioAdminPage() {
       ayuda: t(
         "sitio_ayuda_congregaciones",
         "Alta, edición y estado de cada congregación.",
-      ),
-    },
-    {
-      to: "/admin/cargos",
-      icono: Briefcase,
-      titulo: t("nav_admin_cargos", "Cargos de la congregación"),
-      ayuda: t(
-        "sitio_ayuda_cargos",
-        "Coordinador, secretario y servicio de cada congregación.",
       ),
     },
     {
