@@ -2,7 +2,9 @@
  * ARCHIVO: cargos_periodo_anterior.go
  * UBICACIÓN: backend/internal/handlers/cargos_periodo_anterior.go
  * DESCRIPCIÓN: Ruta para cargar un período PASADO y cerrado de un cargo de la
- * congregación. SOLO superadmin: la ruta va dentro de SuperAdminMiddleware.
+ * congregación. La ruta va dentro de CargosMiddleware (cargos.go): el superadmin
+ * (cualquier congregación) y quien hoy es coordinador, secretario o servicio
+ * (solo la suya; si pide otra congregación, 403).
  *
  *  - POST /api/admin/cargos/periodo-anterior
  *      -> { congregacion_id, rol ("coordinador" | "secretario" | "servicio"),
@@ -38,6 +40,11 @@ func PeriodoAnteriorCargoHandler(s *service.Service) http.HandlerFunc {
 		if !leerJSONPersonas(w, r, &req) {
 			return
 		}
+		cong, ok := congregacionDeCargos(w, a, req.CongregacionID, "periodo-anterior-cargo")
+		if !ok {
+			return
+		}
+		req.CongregacionID = cong
 		if err := s.CargarPeriodoAnteriorCargo(a, req); err != nil {
 			responderErrorCargos(w, err, "periodo-anterior-cargo", a.PersonaID)
 			return

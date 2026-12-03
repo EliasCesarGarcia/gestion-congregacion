@@ -78,12 +78,13 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	// Rotación de roles (2026-11-03): los tres encargados, solo en su congregación.
 	mux.Handle("POST /api/personas/roles/rotar", protegida(http.HandlerFunc(handlers.RotarRolesPersonasHandler(svc))))
 	mux.Handle("POST /api/personas/roles/fechas", protegida(http.HandlerFunc(handlers.ModificarFechasRolHandler(svc))))
-	// Cargos de la congregación (2026-11-25): coordinador, secretario y servicio, solo superadmin.
-	mux.Handle("GET /api/admin/cargos", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.ListCargosHandler(svc)))))
-	mux.Handle("POST /api/admin/cargos/cambiar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.CambiarCargosHandler(svc)))))
-	mux.Handle("POST /api/admin/cargos/corregir", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.CorregirCargoHandler(svc)))))
-	// Período pasado y cerrado de un cargo, por ejemplo un coordinador interino (2026-11-27), solo superadmin.
-	mux.Handle("POST /api/admin/cargos/periodo-anterior", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.PeriodoAnteriorCargoHandler(svc)))))
+	// Cargos de la congregación (2026-11-25; T4, 2026-12-02): superadmin y quien hoy es coordinador,
+	// secretario o servicio, estos últimos solo en su congregación (lo exige cada handler).
+	mux.Handle("GET /api/admin/cargos", protegida(handlers.CargosMiddleware(http.HandlerFunc(handlers.ListCargosHandler(svc)))))
+	mux.Handle("POST /api/admin/cargos/cambiar", protegida(handlers.CargosMiddleware(http.HandlerFunc(handlers.CambiarCargosHandler(svc)))))
+	mux.Handle("POST /api/admin/cargos/corregir", protegida(handlers.CargosMiddleware(http.HandlerFunc(handlers.CorregirCargoHandler(svc)))))
+	// Período pasado y cerrado de un cargo, por ejemplo un coordinador interino (2026-11-27); mismo acceso que los cargos.
+	mux.Handle("POST /api/admin/cargos/periodo-anterior", protegida(handlers.CargosMiddleware(http.HandlerFunc(handlers.PeriodoAnteriorCargoHandler(svc)))))
 	// Bajas, reactivación y motivos de baja (2026-11-06).
 	mux.Handle("POST /api/personas/baja", protegida(http.HandlerFunc(handlers.DarDeBajaPersonaHandler(svc))))
 	mux.Handle("POST /api/personas/reactivar", protegida(http.HandlerFunc(handlers.ReactivarPersonaHandler(svc))))
