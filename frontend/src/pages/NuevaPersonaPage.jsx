@@ -92,28 +92,8 @@ function NuevaPersonaPage() {
   const [congregacionId, setCongregacionId] = useState(
     params.get("congregacion") || user?.congregacion_id || "",
   );
-  const [congregaciones, setCongregaciones] = useState([]);
-  const [errorCongregaciones, setErrorCongregaciones] = useState(false);
-
-  useEffect(() => {
-    if (!autorizado || !esSuper) return;
-    const control = new AbortController();
-    axios
-      .get("/api/admin/congregaciones", {
-        params: { q: "", estado: "todas", page: 1, limit: 100 },
-        signal: control.signal,
-      })
-      .then(({ data }) => {
-        setCongregaciones(
-          Array.isArray(data.congregaciones) ? data.congregaciones : [],
-        );
-        setErrorCongregaciones(false);
-      })
-      .catch((err) => {
-        if (!axios.isCancel(err)) setErrorCongregaciones(true);
-      });
-    return () => control.abort();
-  }, [autorizado, esSuper]);
+  // Datos de la congregación elegida (los trae el selector con búsqueda).
+  const [congregacionSel, setCongregacionSel] = useState(null);
 
   // --- Grupos vigentes de la congregación ---
   // `clave` dice a qué congregación pertenece la lista (si no coincide, carga).
@@ -182,8 +162,9 @@ function NuevaPersonaPage() {
     });
   };
 
-  const cambiarCongregacion = (id) => {
+  const cambiarCongregacion = (id, congregacion) => {
     setCongregacionId(id);
+    setCongregacionSel(congregacion || null);
     // Los grupos son de cada congregación: el elegido ya no vale.
     setValores((v) => ({ ...v, grupo_id: "" }));
     setErrores((e) => {
@@ -278,7 +259,7 @@ function NuevaPersonaPage() {
   };
 
   const nombreCong =
-    congregaciones.find((c) => c.id === congregacionId)?.nombre ||
+    (congregacionSel?.id === congregacionId ? congregacionSel.nombre : "") ||
     (congregacionId === user?.congregacion_id
       ? user?.congregacion_nombre
       : "") ||
@@ -337,11 +318,9 @@ function NuevaPersonaPage() {
           onCambiar={cambiar}
           onSalir={alSalir}
           esSuper={esSuper}
-          congregaciones={congregaciones}
           congregacionId={congregacionId}
-          congregacionNombre={user?.congregacion_nombre || ""}
-          errorCongregaciones={errorCongregaciones}
           onCongregacion={cambiarCongregacion}
+          onCongregacionResuelta={setCongregacionSel}
           grupos={grupos.clave === claveGrupos ? grupos.lista : []}
           cargandoGrupos={cargandoGrupos}
           errorGrupos={grupos.clave === claveGrupos && grupos.error}

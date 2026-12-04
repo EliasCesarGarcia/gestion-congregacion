@@ -11,6 +11,16 @@
  * `contacto_numero`; la página arma "+NN número" al guardar.
  * `onSalir(nombre)` avisa a la página que se salió de un campo, para validarlo.
  *
+ * Tamaño de las cajas (T4): en PC, tableta y celular TODAS las cajas ocupan el
+ * ancho completo de su tarjeta y miden lo mismo de alto, una debajo de la otra
+ * (antes en PC había cajas de media tarjeta junto a otras de tarjeta completa).
+ * Para volver a dos columnas en pantallas grandes: en Seccion, cambiar
+ * "grid-cols-1" por "grid-cols-1 sm:grid-cols-2" y poner "sm:col-span-2" en
+ * ANCHO_COMPLETO.
+ *
+ * Congregación (solo superadmin, en el alta): selector con búsqueda
+ * (SelectorCongregacion), que filtra por nombre, número, país o provincia.
+ *
  * Orden de las secciones (de lo más importante a lo menos):
  * datos personales, alta, situación y grupo, dirección y detalles.
  *
@@ -26,6 +36,7 @@ import { useTranslation } from "react-i18next";
 import Tarjeta from "../ui/Tarjeta";
 import TituloSeccion from "../ui/TituloSeccion";
 import { CampoTexto, CampoSelect, CampoArea, CampoTelefono } from "../ui/Campo";
+import SelectorCongregacion from "../SelectorCongregacion";
 import { SITUACIONES_1, SITUACIONES_2 } from "../../config/personasConfig";
 import { hoyISO } from "../../lib/fechas";
 import {
@@ -38,12 +49,13 @@ function Seccion({ titulo, children }) {
   return (
     <Tarjeta>
       <TituloSeccion>{titulo}</TituloSeccion>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">{children}</div>
+      <div className="mt-4 grid grid-cols-1 gap-4">{children}</div>
     </Tarjeta>
   );
 }
 
-const ANCHO_COMPLETO = "sm:col-span-2";
+// Con una sola columna no hace falta que ninguna caja ocupe "más ancho".
+const ANCHO_COMPLETO = "";
 
 function FormularioPersona({
   modo = "alta",
@@ -53,11 +65,9 @@ function FormularioPersona({
   onSalir,
   // Solo superadmin en el alta:
   esSuper = false,
-  congregaciones = [],
   congregacionId = "",
-  congregacionNombre = "",
-  errorCongregaciones = false,
   onCongregacion,
+  onCongregacionResuelta,
   // Solo en el alta:
   grupos = [],
   cargandoGrupos = false,
@@ -99,41 +109,19 @@ function FormularioPersona({
       {esAlta && esSuper && (
         <Seccion titulo={t("per_s_congregacion", "Congregación")}>
           <div className={ANCHO_COMPLETO}>
-            <CampoSelect
+            <SelectorCongregacion
               id="per-f-congregacion"
               label={t("per_congregacion", "Congregación")}
               obligatorio
               value={congregacionId}
-              onChange={(e) => onCongregacion(e.target.value)}
-              error={
-                errores.congregacion ||
-                (errorCongregaciones
-                  ? t(
-                      "per_error_congregaciones",
-                      "No se pudo cargar la lista de congregaciones.",
-                    )
-                  : undefined)
-              }
+              onChange={(id, congregacion) => onCongregacion(id, congregacion)}
+              onResolver={onCongregacionResuelta}
+              error={errores.congregacion}
               ayuda={t(
                 "per_ayuda_congregacion",
                 "La persona se carga en la congregación elegida.",
               )}
-            >
-              {!congregacionId && (
-                <option value="">{t("per_elegir", "Elegir…")}</option>
-              )}
-              {congregaciones.length === 0 && congregacionId && (
-                <option value={congregacionId}>
-                  {congregacionNombre || congregacionId}
-                </option>
-              )}
-              {congregaciones.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                  {c.numero_congregacion ? ` (${c.numero_congregacion})` : ""}
-                </option>
-              ))}
-            </CampoSelect>
+            />
           </div>
         </Seccion>
       )}

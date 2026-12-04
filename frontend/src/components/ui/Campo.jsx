@@ -22,6 +22,8 @@
  *   apagada (etiqueta arriba, como siempre) para no cambiar de golpe los
  *   formularios que faltan migrar; hoy solo la usa el login. Se ignora en
  *   CampoSelect, CampoArea y CampoTelefono.
+ * - Altura: todas las cajas (texto, fecha, desplegable) miden al menos 2,5 rem
+ *   (min-h-10), así quedan del mismo alto en cualquier navegador.
  * - Los errores usan --color-jw-peligro (rojo ajustado al tema para que se lea).
  * - `contador`: muestra "largo/máximo" a la derecha (necesita `maxLength`).
  *   En el área de texto está activado por defecto.
@@ -32,7 +34,7 @@ import { useTranslation } from "react-i18next";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 
 const CLASE_ENTRADA =
-  "w-full bg-jw-campo-fondo text-jw-campo-texto placeholder:text-jw-campo-placeholder border rounded-control px-3 py-2 text-sm shadow-campo [color-scheme:light] outline-none transition-colors focus:ring-2 focus:ring-jw-foco/50 disabled:opacity-50";
+  "w-full min-h-10 bg-jw-campo-fondo text-jw-campo-texto placeholder:text-jw-campo-placeholder border rounded-control px-3 py-2 text-sm shadow-campo [color-scheme:light] outline-none transition-colors focus:ring-2 focus:ring-jw-foco/50 disabled:opacity-50";
 
 // Variante con etiqueta flotante: más alto arriba para la etiqueta chica, y el
 // ejemplo (placeholder) solo se ve al enfocar.

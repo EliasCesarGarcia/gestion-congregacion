@@ -57,6 +57,7 @@ import Etiqueta from "../components/ui/Etiqueta";
 import Aviso from "../components/ui/Aviso";
 import EncabezadoPagina from "../components/ui/EncabezadoPagina";
 import Migas from "../components/ui/Migas";
+import SelectorCongregacion from "../components/SelectorCongregacion";
 import { useRestaurarPosicion } from "../hooks/useRestaurarPosicion";
 import LineaRotulada from "../components/ui/LineaRotulada";
 import CambiarCargos from "../components/personas/CambiarCargos";
@@ -65,7 +66,6 @@ import CorregirCargo from "../components/personas/CorregirCargo";
 import HistorialCargo from "../components/personas/HistorialCargo";
 import Tarjeta from "../components/ui/Tarjeta";
 import TituloSeccion from "../components/ui/TituloSeccion";
-import { CampoSelect } from "../components/ui/Campo";
 import { ROLES } from "../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../lib/fechas";
 import { textoError } from "../lib/gruposApi";
@@ -237,8 +237,8 @@ function CargosPage() {
   // --- Congregación ---
   // El superadmin elige (arranca en `?congregacion=` o en la suya). Los demás
   // trabajan siempre con la suya, sin selector.
-  const [congregaciones, setCongregaciones] = useState([]);
-  const [errorCong, setErrorCong] = useState(false);
+  // Datos de la congregación elegida (los trae el selector con búsqueda).
+  const [congregacionSel, setCongregacionSel] = useState(null);
   const [congregacionElegida, setCongregacionElegida] = useState(
     params.get("congregacion") || user?.congregacion_id || "",
   );
@@ -270,30 +270,6 @@ function CargosPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Lista de congregaciones para el selector (solo el superadmin; todas,
-  // habilitadas o no). Si la sesión no trae congregación, se elige la primera.
-  useEffect(() => {
-    if (!autorizado || !esSuper) return;
-    const control = new AbortController();
-    axios
-      .get("/api/admin/congregaciones", {
-        params: { q: "", estado: "todas", page: 1, limit: 100 },
-        signal: control.signal,
-      })
-      .then(({ data }) => {
-        const filas = Array.isArray(data.congregaciones)
-          ? data.congregaciones
-          : [];
-        setCongregaciones(filas);
-        setErrorCong(false);
-        setCongregacionElegida((actual) => actual || filas[0]?.id || "");
-      })
-      .catch((err) => {
-        if (!axios.isCancel(err)) setErrorCong(true);
-      });
-    return () => control.abort();
-  }, [autorizado, esSuper]);
 
   // Los tres cargos de la congregación elegida; el pedido viejo se cancela.
   useEffect(() => {
@@ -337,7 +313,7 @@ function CargosPage() {
     return <Navigate to="/" replace />;
   }
 
-  const elegida = congregaciones.find((c) => c.id === congregacionId);
+  const elegida = congregacionSel?.id === congregacionId ? congregacionSel : null;
   const nombreCong =
     elegida?.nombre ||
     (congregacionId === user?.congregacion_id ? user?.congregacion_nombre : "") ||
@@ -407,39 +383,27 @@ function CargosPage() {
         )}
         {esSuper && (
         <div className="mx-auto w-full max-w-sm">
-          <CampoSelect
+          <SelectorCongregacion
             id="car-congregacion"
             label={t("per_congregacion", "Congregación")}
             value={congregacionId}
-            onChange={(e) => {
-              setCongregacionElegida(e.target.value);
+            onChange={(id, congregacion) => {
+              setCongregacionElegida(id);
+              setCongregacionSel(congregacion);
               setMensaje("");
               setCorrigiendo(null);
             }}
-            error={
-              errorCong
-                ? t(
-                    "per_error_congregaciones",
-                    "No se pudo cargar la lista de congregaciones.",
-                  )
-                : undefined
-            }
-          >
-            {congregaciones.length === 0 && congregacionId && (
-              <option value={congregacionId}>
-                {nombreCong || congregacionId}
-              </option>
-            )}
-            {congregaciones.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nombre}
-                {c.numero_congregacion ? ` (${c.numero_congregacion})` : ""}
-              </option>
-            ))}
-          </CampoSelect>
+            onResolver={setCongregacionSel}
+          />
         </div>
         )}
       </EncabezadoPagina>
+
+      {esSuper && !congregacionId && (
+        <Aviso tono="aviso">
+          {t("car_elegir", "Elegí una congregación para ver sus cargos.")}
+        </Aviso>
+      )}
 
       {mensaje && (
         <Aviso tono="ok">{mensaje}</Aviso>
