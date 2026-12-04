@@ -57,15 +57,39 @@ SELECT c.id::text AS id,
 FROM core_congregaciones c
 `
 
-// Filtro de la lista: texto (nombre, número o ciudad) y estado.
-// Argumentos: q x4, estado x2. estado: "" = todas, "true" o "false".
-const filtroCongregaciones = `
+// sinTildesCong arma la expresión SQL que pasa a minúsculas y quita las tildes,
+// así "munoz" encuentra "Muñoz" (usa translate: no depende de extensiones).
+func sinTildesCong(expr string) string {
+	return "translate(lower(" + expr + "), 'áàâäãéèêëíìîïóòôöõúùûüñç', 'aaaaaeeeeiiiiooooouuuunc')"
+}
+
+// Filtro de la lista (T4): el texto se busca DENTRO de nombre, número, ciudad,
+// provincia o estado y país (sin importar mayúsculas ni tildes), o como INICIO
+// del id de la base (para pegar un id de soporte). Más el estado.
+// Argumentos: q x7 (ver argsTextoCongregaciones), estado x2.
+// estado: "" = todas, "true" o "false".
+var filtroCongregaciones = `
 WHERE (?::text = ''
-       OR c.nombre ILIKE '%' || ?::text || '%'
-       OR COALESCE(c.numero_congregacion, '') ILIKE '%' || ?::text || '%'
-       OR c.ciudad ILIKE '%' || ?::text || '%')
+       OR ` + sinTildesCong("c.nombre") + ` LIKE '%' || ` + sinTildesCong("?::text") + ` || '%'
+       OR ` + sinTildesCong("COALESCE(c.numero_congregacion, '')") + ` LIKE '%' || ` + sinTildesCong("?::text") + ` || '%'
+       OR ` + sinTildesCong("COALESCE(c.ciudad, '')") + ` LIKE '%' || ` + sinTildesCong("?::text") + ` || '%'
+       OR ` + sinTildesCong("COALESCE(c.pais, '')") + ` LIKE '%' || ` + sinTildesCong("?::text") + ` || '%'
+       OR ` + sinTildesCong("COALESCE(c.provincia_estado, '')") + ` LIKE '%' || ` + sinTildesCong("?::text") + ` || '%'
+       OR c.id::text LIKE lower(?::text) || '%')
   AND (?::text = '' OR c.activa = (?::text = 'true'))
 `
+
+// argsTextoCongregaciones: cuántas veces aparece el texto buscado en el filtro.
+const argsTextoCongregaciones = 7
+
+// argsFiltroCongregaciones arma los argumentos del filtro, en su orden.
+func argsFiltroCongregaciones(q, estado string) []interface{} {
+	args := make([]interface{}, 0, argsTextoCongregaciones+2)
+	for i := 0; i < argsTextoCongregaciones; i++ {
+		args = append(args, q)
+	}
+	return append(args, estado, estado)
+}
 
 // filaCongregacion: lo mínimo para escribir el historial.
 type filaCongregacion struct {
@@ -74,15 +98,19 @@ type filaCongregacion struct {
 	Numero string
 }
 
-// ListCongregaciones devuelve una página y el total que cumple el filtro.
+// ListCongregaciones devuelve una página y el total que cumple el filtro. q se
+// busca dentro de nombre, número, ciudad, provincia o estado y país, o como
+// inicio del id (ver filtroCongregaciones).
 func (r *Repository) ListCongregaciones(q, estado string, limit, offset int) ([]models.CongregacionAdmin, int64, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	args := argsFiltroCongregaciones(q, estado)
+
 	var total int64
 	if err := r.db.WithContext(ctx).Raw(
 		"SELECT count(*) FROM core_congregaciones c "+filtroCongregaciones,
-		q, q, q, q, estado, estado).Scan(&total).Error; err != nil {
+		args...).Scan(&total).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -90,7 +118,7 @@ func (r *Repository) ListCongregaciones(q, estado string, limit, offset int) ([]
 	if err := r.db.WithContext(ctx).Raw(
 		selectCongregacion+filtroCongregaciones+
 			" ORDER BY lower(c.nombre) ASC, c.id ASC LIMIT ? OFFSET ?",
-		q, q, q, q, estado, estado, limit, offset).Scan(&lista).Error; err != nil {
+		append(args, limit, offset)...).Scan(&lista).Error; err != nil {
 		return nil, 0, err
 	}
 	return lista, total, nil
