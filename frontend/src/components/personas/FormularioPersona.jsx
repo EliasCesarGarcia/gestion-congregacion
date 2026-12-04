@@ -11,12 +11,15 @@
  * `contacto_numero`; la página arma "+NN número" al guardar.
  * `onSalir(nombre)` avisa a la página que se salió de un campo, para validarlo.
  *
- * Tamaño de las cajas (T4): en PC, tableta y celular TODAS las cajas ocupan el
- * ancho completo de su tarjeta y miden lo mismo de alto, una debajo de la otra
- * (antes en PC había cajas de media tarjeta junto a otras de tarjeta completa).
- * Para volver a dos columnas en pantallas grandes: en Seccion, cambiar
- * "grid-cols-1" por "grid-cols-1 sm:grid-cols-2" y poner "sm:col-span-2" en
- * ANCHO_COMPLETO.
+ * Tamaño de las cajas (T4): en PC (desde `md`) el formulario va en dos columnas
+ * de igual ancho y las cajas cortas van de a pares en el mismo renglón:
+ * Apellido | Nombre, Fecha de alta | Condición, Situación 1 | Situación 2,
+ * Ciudad | Partido, Provincia o estado | País. "Motivo de alta", "Grupo" y
+ * "Código postal" quedan debajo con el mismo ancho que las de arriba (media
+ * tarjeta). El contacto (país y número, de igual tamaño), la dirección y las
+ * cajas de detalles ocupan todo el ancho. En celular y tableta angosta todo va
+ * una caja debajo de la otra. Todas miden lo mismo de alto (ver Campo.jsx).
+ * Para que una caja ocupe todo el ancho: envolverla en <div className={ANCHO_COMPLETO}>.
  *
  * Congregación (solo superadmin, en el alta): selector con búsqueda
  * (SelectorCongregacion), que filtra por nombre, número, país o provincia.
@@ -49,13 +52,13 @@ function Seccion({ titulo, children }) {
   return (
     <Tarjeta>
       <TituloSeccion>{titulo}</TituloSeccion>
-      <div className="mt-4 grid grid-cols-1 gap-4">{children}</div>
+      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">{children}</div>
     </Tarjeta>
   );
 }
 
-// Con una sola columna no hace falta que ninguna caja ocupe "más ancho".
-const ANCHO_COMPLETO = "";
+// Las cajas que ocupan las dos columnas (todo el ancho) en PC.
+const ANCHO_COMPLETO = "md:col-span-2";
 
 function FormularioPersona({
   modo = "alta",
@@ -212,7 +215,7 @@ function FormularioPersona({
         </CampoSelect>
         {esAlta && (
           <>
-            <div className={ANCHO_COMPLETO}>
+            <div>
               <CampoSelect
                 {...campo("motivo_alta_id")}
                 label={t("per_motivo_alta", "Motivo de alta")}
@@ -270,7 +273,7 @@ function FormularioPersona({
               </option>
             ))}
           </CampoSelect>
-          <div className={ANCHO_COMPLETO}>
+          <div>
             <CampoSelect
               {...campo("grupo_id")}
               label={t("per_f_grupo", "Grupo")}

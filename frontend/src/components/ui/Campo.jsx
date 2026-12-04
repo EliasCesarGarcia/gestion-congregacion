@@ -239,7 +239,8 @@ export function CampoArea({
 }
 
 /**
- * CampoTelefono: país (con su código +NN) y número, en una sola fila.
+ * CampoTelefono: país (con su código +NN) y número, en una sola fila y con
+ * el MISMO tamaño (dos mitades iguales).
  * La página guarda `pais` y `numero` por separado y arma "+NN número" al
  * guardar (ver lib/validaciones.js). Solo deja escribir números, espacios,
  * guiones y paréntesis; un "+" inicial lo resuelve la página (pegado de un
@@ -261,8 +262,8 @@ export function CampoTelefono({
 }) {
   return (
     <Envoltorio {...{ id, label, obligatorio, error, ayuda }}>
-      <div className="flex gap-2">
-        <div className="w-2/5 shrink-0">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="min-w-0">
           <select
             aria-label={labelPais}
             value={pais}
@@ -276,7 +277,7 @@ export function CampoTelefono({
             ))}
           </select>
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <input
             id={id}
             type="tel"
