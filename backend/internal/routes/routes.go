@@ -26,6 +26,9 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 		return handlers.AuthMiddleware(handlers.ActorMiddleware(svc)(h))
 	}
 
+	// Superadmins (2026-12-05, T4 parte 2): EsSuperAdmin también lee core_superadmins.
+	handlers.ConfigurarSuperAdmins(svc)
+
 	// --- DOCUMENTACIÓN Y TIEMPO REAL ---
 	mux.Handle("/swagger/", httpSwagger.WrapHandler)
 	mux.HandleFunc("/ws", ws.WsHandler)
@@ -144,6 +147,12 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.Handle("POST /api/admin/congregaciones/estado", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.EstadoCongregacionHandler(svc)))))
 	mux.Handle("POST /api/admin/congregaciones/eliminar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.EliminarCongregacionHandler(svc)))))
 	mux.Handle("GET /api/admin/congregaciones/historial", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.ListHistorialCongregacionesHandler(svc)))))
+
+	// Superadministradores (2026-12-05, T4 parte 2): los ve cualquier superadmin;
+	// agregar y quitar solo un titular (SUPERADMIN_PERSONA_IDS), lo exige cada handler.
+	mux.Handle("GET /api/admin/superadmins", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.ListSuperAdminsHandler(svc)))))
+	mux.Handle("POST /api/admin/superadmins/agregar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.AgregarSuperAdminHandler(svc)))))
+	mux.Handle("POST /api/admin/superadmins/quitar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.QuitarSuperAdminHandler(svc)))))
 
 	mux.HandleFunc("/api/logout", handlers.LogoutHandler)
 

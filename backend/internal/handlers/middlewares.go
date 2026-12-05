@@ -11,6 +11,10 @@
  * ALLOWED_ORIGINS. Los navegadores mandan Origin en esos pedidos y una página
  * ajena no puede cambiarlo. Un pedido SIN Origin (Thunder Client, curl) se deja
  * pasar: no viene de una página web, así que no es un ataque de este tipo.
+ *
+ * SUPERADMINS (2026-12-05, T4 parte 2): EsSuperAdmin ahora también mira la
+ * tabla core_superadmins (con caché). Los titulares siguen saliendo de
+ * SUPERADMIN_PERSONA_IDS. Ver handlers/superadmins.go.
  */
 
 package handlers
@@ -131,18 +135,19 @@ func AuthMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// EsSuperAdmin indica si la persona está en la lista SUPERADMIN_PERSONA_IDS
-// (IDs separados por coma). Si la variable falta o está vacía, nadie lo es.
+// EsSuperAdmin indica si la persona es superadmin: titular (lista
+// SUPERADMIN_PERSONA_IDS, ids separados por coma, que siempre lo es) o con un
+// período abierto en la tabla core_superadmins (se otorga desde el sitio; ver
+// handlers/superadmins.go, que guarda un caché de 30 s). Si la variable falta
+// o está vacía y la tabla no tiene a la persona, nadie lo es.
 func EsSuperAdmin(personaID string) bool {
 	if personaID == "" {
 		return false
 	}
-	for _, id := range strings.Split(os.Getenv("SUPERADMIN_PERSONA_IDS"), ",") {
-		if strings.TrimSpace(id) == personaID {
-			return true
-		}
+	if esTitularSuperAdmin(personaID) {
+		return true
 	}
-	return false
+	return esSuperAdminEnTabla(personaID)
 }
 
 // SuperAdminMiddleware: deja pasar solo a los superadmins. Debe ir DENTRO de
