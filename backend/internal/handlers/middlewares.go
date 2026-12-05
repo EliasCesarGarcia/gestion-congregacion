@@ -3,6 +3,14 @@
  * UBICACIÓN: Backend/internal/handlers/middlewares.go
  * DESCRIPCIÓN: Interceptores de peticiones HTTP.
  * Valida el token JWT en cada solicitud protegida.
+ *
+ * ENDURECIMIENTO (2026-12-05): como las cookies de sesión usan SameSite=None,
+ * una página ajena podría mandar un POST (por ejemplo, un formulario) con la
+ * sesión de la persona. AuthMiddleware ahora rechaza (403) todo pedido que
+ * escribe (POST, PUT, PATCH, DELETE) si trae un header Origin que no está en
+ * ALLOWED_ORIGINS. Los navegadores mandan Origin en esos pedidos y una página
+ * ajena no puede cambiarlo. Un pedido SIN Origin (Thunder Client, curl) se deja
+ * pasar: no viene de una página web, así que no es un ataque de este tipo.
  */
 
 package handlers
@@ -54,8 +62,43 @@ func PersonaIDFromContext(r *http.Request) string {
 	return v
 }
 
+// normalizarOrigen deja un origen listo para comparar: sin espacios, sin barra
+// final y en minúsculas.
+func normalizarOrigen(o string) string {
+	return strings.ToLower(strings.TrimRight(strings.TrimSpace(o), "/"))
+}
+
+// origenPermitido responde si el pedido puede seguir en cuanto al header Origin.
+//   - GET, HEAD y OPTIONS (lecturas y preflight de CORS): siempre.
+//   - Sin Origin: se deja pasar (no viene de una página web).
+//   - Con Origin: tiene que estar en ALLOWED_ORIGINS (la misma lista de CORS).
+//     "null" (por ejemplo, desde un iframe aislado) no está en la lista: se rechaza.
+func origenPermitido(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return true
+	}
+	origen := normalizarOrigen(r.Header.Get("Origin"))
+	if origen == "" {
+		return true
+	}
+	for _, permitido := range strings.Split(os.Getenv("ALLOWED_ORIGINS"), ",") {
+		if p := normalizarOrigen(permitido); p != "" && p == origen {
+			return true
+		}
+	}
+	return false
+}
+
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// 0. Un pedido que escribe y viene de una página ajena se corta acá.
+		if !origenPermitido(r) {
+			log.Printf("⚠️ ORIGEN RECHAZADO: %s %s desde '%s'", r.Method, r.URL.Path, r.Header.Get("Origin"))
+			http.Error(w, "Origen no permitido", http.StatusForbidden)
+			return
+		}
+
 		// 1. Intentar obtener la cookie
 		cookie, err := r.Cookie("auth_token")
 		if err != nil {
@@ -116,7 +159,6 @@ func SuperAdminMiddleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-
 
 const actorKey ctxKey = "actor"
 

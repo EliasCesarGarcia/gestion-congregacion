@@ -153,6 +153,7 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.Handle("/api/save-seguridad-info", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.SaveSeguridadInfoHandler(svc)))))
 
 	// Utilitarios
-	mux.HandleFunc("/api/upload-backend", handlers.HandleFileUpload(svc))
+	// Subida de archivos (2026-12-05): ahora exige sesión. Antes era pública y sin sesión.
+	mux.Handle("/api/upload-backend", protegida(http.HandlerFunc(handlers.HandleFileUpload(svc))))
 	mux.HandleFunc("POST /api/refresh", handlers.RefreshTokenHandler(svc))
 }
