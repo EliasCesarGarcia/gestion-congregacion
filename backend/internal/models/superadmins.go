@@ -39,3 +39,71 @@ type SuperAdminsLista struct {
 	Historial      []SuperAdminFila `json:"historial"`
 	PuedeGestionar bool             `json:"puede_gestionar"`
 }
+
+// SuperAdminPersona son los datos cargados de una persona (sin la contraseña).
+// Lo que no está cargado llega como "" (o null en el grupo).
+type SuperAdminPersona struct {
+	ID              int    `json:"id" gorm:"column:id"`
+	Apellido        string `json:"apellido" gorm:"column:apellido"`
+	Nombre          string `json:"nombre" gorm:"column:nombre"`
+	Usuario         string `json:"usuario" gorm:"column:usuario"`
+	Contacto        string `json:"contacto" gorm:"column:contacto"`
+	Email           string `json:"email" gorm:"column:email"`
+	Estado          string `json:"estado" gorm:"column:estado"`
+	Condicion       string `json:"condicion" gorm:"column:condicion"`
+	Situacion1      string `json:"situacion_1" gorm:"column:situacion_1"`
+	Situacion2      string `json:"situacion_2" gorm:"column:situacion_2"`
+	Situacion3      string `json:"situacion_3" gorm:"column:situacion_3"`
+	RolApp          string `json:"rol_app" gorm:"column:rol_app"`
+	Grupo           *int   `json:"grupo" gorm:"column:grupo"`
+	FechaAlta       string `json:"fecha_alta" gorm:"column:fecha_alta"`
+	FechaBaja       string `json:"fecha_baja" gorm:"column:fecha_baja"`
+	Detalles        string `json:"detalles" gorm:"column:detalles"`
+	FotoURL         string `json:"foto_url" gorm:"column:foto_url"`
+	Direccion       string `json:"direccion" gorm:"column:direccion"`
+	Ciudad          string `json:"ciudad" gorm:"column:ciudad"`
+	Partido         string `json:"partido" gorm:"column:partido"`
+	ProvinciaEstado string `json:"provincia_estado" gorm:"column:provincia_estado"`
+	Pais            string `json:"pais" gorm:"column:pais"`
+	CodigoPostal    string `json:"codigo_postal" gorm:"column:codigo_postal"`
+	CongregacionID  string `json:"congregacion_id" gorm:"column:congregacion_id"`
+}
+
+// SuperAdminCongregacion son los datos de la congregación de esa persona.
+type SuperAdminCongregacion struct {
+	ID                 string `json:"id" gorm:"column:id"`
+	Nombre             string `json:"nombre" gorm:"column:nombre"`
+	NumeroCongregacion string `json:"numero_congregacion" gorm:"column:numero_congregacion"`
+	Region             string `json:"region" gorm:"column:region"`
+	Direccion          string `json:"direccion" gorm:"column:direccion"`
+	Ciudad             string `json:"ciudad" gorm:"column:ciudad"`
+	Partido            string `json:"partido" gorm:"column:partido"`
+	ProvinciaEstado    string `json:"provincia_estado" gorm:"column:provincia_estado"`
+	Pais               string `json:"pais" gorm:"column:pais"`
+	CodigoPostal       string `json:"codigo_postal" gorm:"column:codigo_postal"`
+	Circuito           string `json:"circuito" gorm:"column:circuito"`
+	ZonaHoraria        string `json:"zona_horaria" gorm:"column:zona_horaria"`
+	Activa             bool   `json:"activa" gorm:"column:activa"`
+	Personas           int64  `json:"personas" gorm:"column:personas"`
+}
+
+// SuperAdminEstado es un período de alta/baja de la persona, con sus motivos.
+type SuperAdminEstado struct {
+	ID           int64  `json:"id" gorm:"column:id"`
+	FechaAlta    string `json:"fecha_alta" gorm:"column:fecha_alta"`
+	FechaBaja    string `json:"fecha_baja" gorm:"column:fecha_baja"`
+	MotivoAlta   string `json:"motivo_alta" gorm:"column:motivo_alta"`
+	DetallesAlta string `json:"detalles_alta" gorm:"column:detalles_alta"`
+	MotivoBaja   string `json:"motivo_baja" gorm:"column:motivo_baja"`
+	DetallesBaja string `json:"detalles_baja" gorm:"column:detalles_baja"`
+	AltaPor      string `json:"alta_por" gorm:"column:alta_por"`
+	BajaPor      string `json:"baja_por" gorm:"column:baja_por"`
+	Vigente      bool   `json:"vigente" gorm:"column:vigente"`
+}
+
+// SuperAdminDetalle es la ficha completa que se abre en la pantalla.
+type SuperAdminDetalle struct {
+	Persona      SuperAdminPersona       `json:"persona"`
+	Congregacion *SuperAdminCongregacion `json:"congregacion"`
+	Estados      []SuperAdminEstado      `json:"estados"`
+}

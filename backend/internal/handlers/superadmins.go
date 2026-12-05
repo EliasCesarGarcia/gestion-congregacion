@@ -7,6 +7,9 @@
  *   GET  /api/admin/superadmins           lista (titulares, vigentes, historial)
  *   POST /api/admin/superadmins/agregar   { "persona_id": 108, "detalles": "" }
  *   POST /api/admin/superadmins/quitar    { "persona_id": 108, "detalles": "" }
+ *   GET  /api/admin/superadmins/persona?persona_id=108
+ *        ficha completa de quien es o fue superadmin: datos de la persona
+ *        (sin contraseña), su congregación y su historial de altas y bajas.
  * Agregar y quitar los puede hacer SOLO un titular (SUPERADMIN_PERSONA_IDS).
  *
  * CACHÉ: EsSuperAdmin se llama muchas veces por pedido, así que la lista de
@@ -24,6 +27,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -130,10 +134,12 @@ func responderErrorSuper(w http.ResponseWriter, err error, accion, personaID str
 		errors.Is(err, service.ErrSuperDetalles):
 		http.Error(w, err.Error(), http.StatusBadRequest)
 	case errors.Is(err, service.ErrSuperPersonaNoExiste),
+		errors.Is(err, service.ErrSuperSinRegistro),
 		errors.Is(err, service.ErrSuperNoVigente):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, service.ErrSuperYaEs),
 		errors.Is(err, service.ErrSuperPersonaBaja),
+		errors.Is(err, service.ErrSuperSinCongregacion),
 		errors.Is(err, service.ErrSuperTitular):
 		http.Error(w, err.Error(), http.StatusConflict)
 	default:
@@ -216,5 +222,25 @@ func QuitarSuperAdminHandler(s *service.Service) http.HandlerFunc {
 		log.Printf("🛡️ superadmin quitado a persona %d por persona %s", req.PersonaID, actor)
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	}
+}
+
+// DetalleSuperAdminHandler: ficha completa de una persona que es o fue superadmin.
+func DetalleSuperAdminHandler(s *service.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		actor := PersonaIDFromContext(r)
+		personaID, err := strconv.Atoi(r.URL.Query().Get("persona_id"))
+		if err != nil || personaID <= 0 {
+			http.Error(w, "persona_id no válido", http.StatusBadRequest)
+			return
+		}
+		detalle, err := s.DetalleSuperAdmin(titularesSuperAdmin(), personaID)
+		if err != nil {
+			responderErrorSuper(w, err, "detalle-superadmin", actor)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(detalle)
 	}
 }

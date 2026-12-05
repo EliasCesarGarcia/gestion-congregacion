@@ -8,7 +8,8 @@
  *    otorgan o quitan el permiso a otras personas.
  *  - El permiso otorgado desde el sitio vive en core_superadmins, con su
  *    historial (quién lo dio, cuándo y por qué; quién lo quitó).
- *  - Solo se otorga a personas que existen y están en ALTA.
+ *  - Solo se otorga a personas que existen, están en ALTA y pertenecen a una
+ *    congregación cargada en el sitio.
  *
  * Los titulares los recibe cada función como parámetro (los lee el handler de
  * la variable de entorno), así el service no depende del entorno.
@@ -30,6 +31,8 @@ var (
 	ErrSuperPersonaInvalida = errors.New("persona_id no válido")
 	ErrSuperPersonaNoExiste = errors.New("la persona no existe")
 	ErrSuperPersonaBaja     = errors.New("la persona está de baja: el permiso solo se otorga a una persona en alta")
+	ErrSuperSinCongregacion = errors.New("la persona no pertenece a ninguna congregación cargada en el sitio")
+	ErrSuperSinRegistro     = errors.New("esa persona no figura entre los superadministradores")
 	ErrSuperYaEs            = errors.New("esa persona ya es superadministradora")
 	ErrSuperTitular         = errors.New("esa persona es titular (se define en el servidor): no se puede quitar desde el sitio")
 	ErrSuperNoVigente       = errors.New("esa persona no es superadministradora")
@@ -122,7 +125,7 @@ func (s *Service) AgregarSuperAdmin(actorID string, titulares []string, personaI
 		return ErrSuperYaEs
 	}
 
-	estado, existe, err := s.repo.EstadoPersona(personaID)
+	estado, conCongregacion, existe, err := s.repo.DatosParaSuperAdmin(personaID)
 	if err != nil {
 		return err
 	}
@@ -131,6 +134,9 @@ func (s *Service) AgregarSuperAdmin(actorID string, titulares []string, personaI
 	}
 	if estado != "ALTA" {
 		return ErrSuperPersonaBaja
+	}
+	if !conCongregacion {
+		return ErrSuperSinCongregacion
 	}
 
 	if err := s.repo.InsertarSuperAdmin(personaID, actor, d); err != nil {
@@ -165,4 +171,42 @@ func (s *Service) QuitarSuperAdmin(actorID string, titulares []string, personaID
 		return ErrSuperNoVigente
 	}
 	return nil
+}
+
+// DetalleSuperAdmin devuelve la ficha completa de una persona que es o fue
+// superadmin (titular, con período abierto o con períodos cerrados): sus datos,
+// su congregación y su historial de altas y bajas con motivos.
+func (s *Service) DetalleSuperAdmin(titulares []string, personaID int) (*models.SuperAdminDetalle, error) {
+	if personaID <= 0 {
+		return nil, ErrSuperPersonaInvalida
+	}
+	if !esTitular(titulares, personaID) {
+		tuvo, err := s.repo.TuvoSuperAdmin(personaID)
+		if err != nil {
+			return nil, err
+		}
+		if !tuvo {
+			return nil, ErrSuperSinRegistro
+		}
+	}
+
+	persona, err := s.repo.PersonaParaSuperAdmin(personaID)
+	if err != nil {
+		return nil, err
+	}
+	if persona == nil {
+		return nil, ErrSuperPersonaNoExiste
+	}
+	congregacion, err := s.repo.CongregacionParaSuperAdmin(persona.CongregacionID)
+	if err != nil {
+		return nil, err
+	}
+	estados, err := s.repo.EstadosParaSuperAdmin(personaID)
+	if err != nil {
+		return nil, err
+	}
+	if estados == nil {
+		estados = []models.SuperAdminEstado{}
+	}
+	return &models.SuperAdminDetalle{Persona: *persona, Congregacion: congregacion, Estados: estados}, nil
 }

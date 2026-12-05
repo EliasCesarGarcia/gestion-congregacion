@@ -151,6 +151,7 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	// Superadministradores (2026-12-05, T4 parte 2): los ve cualquier superadmin;
 	// agregar y quitar solo un titular (SUPERADMIN_PERSONA_IDS), lo exige cada handler.
 	mux.Handle("GET /api/admin/superadmins", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.ListSuperAdminsHandler(svc)))))
+	mux.Handle("GET /api/admin/superadmins/persona", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.DetalleSuperAdminHandler(svc)))))
 	mux.Handle("POST /api/admin/superadmins/agregar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.AgregarSuperAdminHandler(svc)))))
 	mux.Handle("POST /api/admin/superadmins/quitar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.QuitarSuperAdminHandler(svc)))))
 
