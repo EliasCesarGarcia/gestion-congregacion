@@ -40,6 +40,7 @@ import GruposPage from "./pages/GruposPage"; // Grupos de la congregación
 import CargosPage from "./pages/CargosPage"; // Cargos de la congregación (solo superadmin)
 import MotivosCatalogoPage from "./pages/MotivosCatalogoPage"; // Panel de superadmin: motivos de personas y cargos
 import SitioAdminPage from "./pages/SitioAdminPage"; // Panel de superadmin: entrada a la administración del sitio
+import SuperAdminsPage from "./pages/SuperAdminsPage"; // Panel de superadmin: superadministradores
 import MigasAdmin from "./components/MigasAdmin"; // Ruta de migas de administración y gestión de personas
 import ScrollArriba from "./components/ScrollArriba"; // Cada pantalla nueva empieza desde arriba
 
@@ -441,6 +442,23 @@ function App() {
                   />
                 </Helmet>
                 <SitioAdminPage />
+              </RutaProtegida>
+            }
+          />
+
+          {/* Panel de superadmin: superadministradores (titulares, vigentes e historial) */}
+          <Route
+            path="/admin/superadmins"
+            element={
+              <RutaProtegida>
+                <Helmet>
+                  <title>Superadministradores | Administración</title>
+                  <meta
+                    name="description"
+                    content="Personas con acceso total al sitio y su historial (solo superadmin)."
+                  />
+                </Helmet>
+                <SuperAdminsPage />
               </RutaProtegida>
             }
           />

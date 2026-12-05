@@ -1,0 +1,481 @@
+/**
+ * ARCHIVO: SuperAdminPersonData.jsx
+ * UBICACIÓN: frontend/src/components/superadmins/SuperAdminPersonData.jsx
+ * DESCRIPCIÓN: Datos completos de una persona que es o fue superadmin, en
+ * solo lectura. Se abre desde la tarjeta de "Superadministradores" y pide los
+ * datos recién al abrirse: GET /api/admin/superadmins/persona?persona_id=.
+ *
+ * Secciones, de lo más importante a lo menos:
+ *  1. Datos personales (foto, ID, apellido, nombre, usuario, estado, condición).
+ *  2. Contacto (teléfono, email y dirección).
+ *  3. Situación (1, 2 y 3, cargo en la aplicación y grupo).
+ *  4. Registro: fecha de alta y de baja en bloques fijos, tiempo en alta y notas.
+ *  5. Congregación a la que pertenece (la persona tiene que existir en una).
+ *  6. Altas y bajas: cada período con sus fechas, tiempo y motivos.
+ *
+ * Reglas del proyecto: todo el texto a la izquierda (solo los títulos van
+ * centrados); "Desde" y "Hasta" en bloques separados y siempre en el mismo
+ * lugar, con el tiempo total; los rótulos con dos puntos van en negrita
+ * (LineaRotulada); textos con t("clave", "Español"); colores jw-*; tamaños en
+ * rem; propiedades lógicas; sin opacity-* (se usa jw-texto-suave).
+ */
+
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import axios from "axios";
+import { Loader2, Phone } from "lucide-react";
+import Aviso from "../ui/Aviso";
+import Etiqueta from "../ui/Etiqueta";
+import LineaRotulada from "../ui/LineaRotulada";
+import TituloSeccion from "../ui/TituloSeccion";
+import { ROLES } from "../../config/personasConfig";
+import { fechaCorta, hoyISO, textoDuracion } from "../../lib/fechas";
+
+// Una fila "rótulo / valor": en el celular el rótulo va arriba del valor; en
+// pantallas anchas, en dos columnas alineadas.
+function Fila({ etiqueta, children }) {
+  return (
+    <div className="flex flex-col gap-0.5 py-2.5 text-start sm:grid sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-4">
+      <dt className="text-sm text-jw-texto-suave">{etiqueta}</dt>
+      <dd className="min-w-0 break-words text-sm font-medium text-jw-text-main">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+// Una sección con su título centrado y filas separadas por una línea fina.
+function Seccion({ titulo, children }) {
+  return (
+    <section className="space-y-1 text-start">
+      <TituloSeccion>{titulo}</TituloSeccion>
+      {children}
+    </section>
+  );
+}
+
+// Un bloque "rótulo arriba, valor abajo" (para las fechas y el tiempo).
+function Dato({ rotulo, children }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-jw-texto-suave">{rotulo}</dt>
+      <dd className="text-sm text-jw-text-main">{children}</dd>
+    </div>
+  );
+}
+
+// Una fecha en su bloque: siempre de izquierda a derecha. Sin fecha, se avisa.
+function Fecha({ valor }) {
+  const { t } = useTranslation();
+  if (!valor) {
+    return (
+      <span className="text-jw-texto-suave">
+        {t("per_sin_fecha", "Sin fecha")}
+      </span>
+    );
+  }
+  return (
+    <span dir="ltr" className="inline-block whitespace-nowrap tabular-nums">
+      {fechaCorta(valor)}
+    </span>
+  );
+}
+
+function Duracion({ desde, hasta, hastaHoy }) {
+  const { t } = useTranslation();
+  const texto = textoDuracion(desde, hastaHoy ? hoyISO() : hasta, t);
+  if (!texto) return <span aria-hidden="true">—</span>;
+  return (
+    <span>
+      {texto}
+      {hastaHoy && (
+        <span className="block text-xs text-jw-texto-suave">
+          {t("per_hasta_hoy", "hasta hoy")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const SIN_DATO = "—";
+
+function SuperAdminPersonData({ personaId }) {
+  const { t } = useTranslation();
+  // `id` dice a qué persona pertenecen los datos (si no coincide, está cargando).
+  const [estado, setEstado] = useState({ id: 0, datos: null, error: "" });
+  const cargando = estado.id !== personaId;
+
+  useEffect(() => {
+    const control = new AbortController();
+    axios
+      .get("/api/admin/superadmins/persona", {
+        params: { persona_id: personaId },
+        signal: control.signal,
+      })
+      .then(({ data }) => setEstado({ id: personaId, datos: data, error: "" }))
+      .catch((err) => {
+        if (axios.isCancel(err)) return;
+        const detalle =
+          typeof err.response?.data === "string" ? err.response.data.trim() : "";
+        setEstado({
+          id: personaId,
+          datos: null,
+          error:
+            detalle ||
+            t("sa_error_datos", "No se pudieron cargar los datos de la persona."),
+        });
+      });
+    return () => control.abort();
+  }, [personaId, t]);
+
+  if (cargando) {
+    return (
+      <div className="flex justify-center py-6" role="status">
+        <Loader2 className="h-5 w-5 animate-spin text-jw-accent" />
+        <span className="sr-only">{t("per_cargando", "Cargando…")}</span>
+      </div>
+    );
+  }
+  if (estado.error) return <Aviso tono="error">{estado.error}</Aviso>;
+
+  const { persona: p, congregacion: c, estados } = estado.datos;
+  const deBaja = p.estado === "BAJA";
+  const rol = ROLES[p.rol_app];
+
+  const condicionTexto =
+    p.condicion === "A"
+      ? t("per_activo", "Activo")
+      : p.condicion === "I"
+        ? t("per_inactivo", "Inactivo")
+        : t("per_sin_condicion_dato", "Sin condición");
+
+  // Teléfono: con código de país ("+54 ...") es un enlace para llamar.
+  const telefono = p.contacto || "";
+  const hrefTelefono = telefono.startsWith("+")
+    ? `tel:+${telefono.replace(/\D/g, "")}`
+    : "";
+  const lineasDireccion = [
+    p.direccion,
+    [p.ciudad, p.partido].filter(Boolean).join(", "),
+    [p.provincia_estado, p.pais].filter(Boolean).join(", "),
+    p.codigo_postal ? `${t("per_cp_corto", "CP")} ${p.codigo_postal}` : "",
+  ].filter(Boolean);
+  const hayContacto = !!telefono || !!p.email || lineasDireccion.length > 0;
+
+  const ubicacionCong = c
+    ? [
+        [c.ciudad, c.partido].filter(Boolean).join(", "),
+        [c.provincia_estado, c.pais].filter(Boolean).join(", "),
+      ].filter(Boolean)
+    : [];
+
+  return (
+    <div className="space-y-6 border-t border-jw-borde-suave pt-5 text-start">
+      {/* 1. Datos personales */}
+      <Seccion titulo={t("sa_s_datos", "Datos personales")}>
+        <div className="flex items-center gap-4 py-2">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-jw-border bg-jw-body text-xl text-jw-text-main">
+            {p.foto_url ? (
+              <img src={p.foto_url} alt="" className="h-full w-full object-cover" />
+            ) : (
+              `${p.apellido?.[0] || ""}${p.nombre?.[0] || ""}`.toUpperCase()
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <Etiqueta tono={deBaja ? "aviso" : "ok"}>
+              {deBaja ? t("per_baja", "Baja") : t("per_alta", "Alta")}
+            </Etiqueta>
+            <Etiqueta>{condicionTexto}</Etiqueta>
+          </div>
+        </div>
+        <dl className="divide-y divide-jw-borde-suave">
+          <Fila etiqueta={t("per_id", "ID")}>
+            <span className="tabular-nums">{p.id}</span>
+          </Fila>
+          <Fila etiqueta={t("per_f_apellido", "Apellido")}>{p.apellido}</Fila>
+          <Fila etiqueta={t("per_f_nombre", "Nombre")}>{p.nombre}</Fila>
+          <Fila etiqueta={t("sa_usuario", "Usuario")}>
+            {p.usuario || SIN_DATO}
+          </Fila>
+        </dl>
+      </Seccion>
+
+      {/* 2. Contacto */}
+      <Seccion titulo={t("per_contacto", "Contacto")}>
+        {hayContacto ? (
+          <dl className="divide-y divide-jw-borde-suave">
+            {telefono && (
+              <Fila etiqueta={t("per_telefono", "Teléfono")}>
+                {hrefTelefono ? (
+                  <a
+                    href={hrefTelefono}
+                    dir="ltr"
+                    aria-label={`${t("per_llamar", "Llamar")} ${telefono}`}
+                    className="inline-flex items-center gap-1.5 underline decoration-jw-border underline-offset-4 hover:decoration-current"
+                  >
+                    <Phone size={14} aria-hidden="true" />
+                    {telefono}
+                  </a>
+                ) : (
+                  <span dir="ltr">{telefono}</span>
+                )}
+              </Fila>
+            )}
+            {p.email && (
+              <Fila etiqueta={t("per_email", "Email")}>
+                <a
+                  href={`mailto:${p.email}`}
+                  className="underline decoration-jw-border underline-offset-4 hover:decoration-current"
+                >
+                  {p.email}
+                </a>
+              </Fila>
+            )}
+            {lineasDireccion.length > 0 && (
+              <Fila etiqueta={t("per_direccion", "Dirección")}>
+                {lineasDireccion.map((linea, i) => (
+                  <div key={i}>{linea}</div>
+                ))}
+              </Fila>
+            )}
+          </dl>
+        ) : (
+          <p className="py-2.5 text-sm text-jw-texto-suave">
+            {t("per_sin_contacto", "Sin datos de contacto.")}
+          </p>
+        )}
+      </Seccion>
+
+      {/* 3. Situación */}
+      <Seccion titulo={t("per_s_situacion_ficha", "Situación")}>
+        <dl className="divide-y divide-jw-borde-suave">
+          <Fila etiqueta={t("per_f_sit1", "Situación 1")}>
+            {p.situacion_1 || SIN_DATO}
+          </Fila>
+          <Fila etiqueta={t("per_f_sit2", "Situación 2")}>
+            {p.situacion_2 || SIN_DATO}
+          </Fila>
+          <Fila etiqueta={t("per_f_sit3", "Situación 3")}>
+            {p.situacion_3 || SIN_DATO}
+          </Fila>
+          <Fila etiqueta={t("per_cargo_app", "Cargo en la aplicación")}>
+            {rol ? t(rol[0], rol[1]) : p.rol_app || SIN_DATO}
+          </Fila>
+          <Fila etiqueta={t("per_f_grupo", "Grupo")}>
+            {p.grupo != null
+              ? `${t("per_grupo", "Grupo")} ${p.grupo}`
+              : t("per_sin_grupo", "Sin grupo")}
+          </Fila>
+        </dl>
+      </Seccion>
+
+      {/* 4. Registro: fechas en bloques fijos, tiempo en alta y notas */}
+      <Seccion titulo={t("per_s_registro", "Registro")}>
+        <dl className="grid grid-cols-1 gap-3 py-2.5 sm:grid-cols-3">
+          <Dato rotulo={t("per_fecha_alta", "Fecha de alta")}>
+            <Fecha valor={p.fecha_alta} />
+          </Dato>
+          <Dato rotulo={t("per_fecha_baja", "Fecha de baja")}>
+            {deBaja ? <Fecha valor={p.fecha_baja} /> : <span aria-hidden="true">—</span>}
+          </Dato>
+          <Dato
+            rotulo={
+              deBaja
+                ? t("per_tiempo_alta", "Tiempo de alta")
+                : t("per_antiguedad", "Antigüedad")
+            }
+          >
+            <Duracion
+              desde={p.fecha_alta}
+              hasta={p.fecha_baja}
+              hastaHoy={!deBaja}
+            />
+          </Dato>
+        </dl>
+        {p.detalles && (
+          <p className="whitespace-pre-line break-words pt-1 text-sm text-jw-text-main">
+            <LineaRotulada rotulo={t("per_detalles", "Detalles")}>
+              {p.detalles}
+            </LineaRotulada>
+          </p>
+        )}
+      </Seccion>
+
+      {/* 5. Congregación */}
+      <Seccion titulo={t("nav_congregation", "Congregación")}>
+        {c ? (
+          <div className="space-y-2 py-2.5 text-sm text-jw-text-main">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="min-w-0 break-words text-base font-semibold">
+                {c.nombre}
+                {c.numero_congregacion ? ` · ${c.numero_congregacion}` : ""}
+              </p>
+              <Etiqueta tono={c.activa ? "ok" : "neutro"}>
+                {c.activa
+                  ? t("cong_estado_activa", "Habilitada")
+                  : t("cong_estado_deshab", "Deshabilitada")}
+              </Etiqueta>
+            </div>
+            <p>
+              <LineaRotulada rotulo={t("cong_personas_lbl", "Personas en alta")}>
+                {c.personas}
+              </LineaRotulada>
+            </p>
+            {c.direccion && (
+              <p className="break-words">
+                <LineaRotulada rotulo={t("cong_f_direccion", "Dirección")}>
+                  {c.direccion}
+                </LineaRotulada>
+              </p>
+            )}
+            {ubicacionCong.map((linea, i) => (
+              <p key={i} className="break-words">
+                {linea}
+              </p>
+            ))}
+            {c.codigo_postal && (
+              <p>
+                <LineaRotulada
+                  rotulo={t("cong_f_codigo_postal", "Código postal")}
+                >
+                  {c.codigo_postal}
+                </LineaRotulada>
+              </p>
+            )}
+            <p className="flex flex-wrap gap-x-4 gap-y-1">
+              {c.circuito && (
+                <span>
+                  <LineaRotulada rotulo={t("cong_f_circuito", "Circuito")}>
+                    {c.circuito}
+                  </LineaRotulada>
+                </span>
+              )}
+              {c.region && (
+                <span>
+                  <LineaRotulada rotulo={t("cong_f_region", "Región")}>
+                    {c.region}
+                  </LineaRotulada>
+                </span>
+              )}
+              {c.zona_horaria && (
+                <span>
+                  <LineaRotulada rotulo={t("cong_f_zona", "Zona horaria")}>
+                    {c.zona_horaria}
+                  </LineaRotulada>
+                </span>
+              )}
+            </p>
+          </div>
+        ) : (
+          <Aviso tono="aviso" className="mt-2">
+            {t(
+              "sa_sin_congregacion",
+              "Esta persona no pertenece a ninguna congregación cargada en el sitio.",
+            )}
+          </Aviso>
+        )}
+      </Seccion>
+
+      {/* 6. Altas y bajas, con motivos */}
+      <Seccion titulo={t("per_h_estado", "Altas y bajas")}>
+        {estados.length === 0 ? (
+          <p className="py-2.5 text-sm text-jw-texto-suave">
+            {t("per_sin_registros", "Sin registros.")}
+          </p>
+        ) : (
+          <ul className="divide-y divide-jw-borde-suave">
+            {estados.map((e) => (
+              <li key={e.id} className="space-y-2 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-medium text-jw-text-main">
+                    {t("per_h_periodo_alta", "Período de alta")}
+                  </p>
+                  {e.vigente ? (
+                    <Etiqueta tono="ok">{t("per_vigente", "Vigente")}</Etiqueta>
+                  ) : (
+                    <Etiqueta>{t("per_finalizado", "Finalizado")}</Etiqueta>
+                  )}
+                </div>
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Dato rotulo={t("per_h_alta", "Alta")}>
+                    <Fecha valor={e.fecha_alta} />
+                  </Dato>
+                  <Dato rotulo={t("per_h_baja", "Baja")}>
+                    {e.vigente ? (
+                      <span aria-hidden="true">—</span>
+                    ) : (
+                      <Fecha valor={e.fecha_baja} />
+                    )}
+                  </Dato>
+                  <Dato rotulo={t("per_h_duracion", "Duración")}>
+                    <Duracion
+                      desde={e.fecha_alta}
+                      hasta={e.fecha_baja}
+                      hastaHoy={e.vigente}
+                    />
+                  </Dato>
+                </dl>
+                <div className="space-y-0.5 text-xs text-jw-text-main">
+                  <p className="break-words">
+                    <LineaRotulada rotulo={t("per_motivo_alta", "Motivo de alta")}>
+                      {e.motivo_alta || SIN_DATO}
+                    </LineaRotulada>
+                  </p>
+                  {e.detalles_alta && (
+                    <p className="break-words">
+                      <LineaRotulada
+                        rotulo={t("per_detalles_alta", "Detalles del alta")}
+                      >
+                        {e.detalles_alta}
+                      </LineaRotulada>
+                    </p>
+                  )}
+                  {!e.vigente && (
+                    <p className="break-words">
+                      <LineaRotulada
+                        rotulo={t("per_motivo_baja", "Motivo de baja")}
+                      >
+                        {e.motivo_baja || SIN_DATO}
+                      </LineaRotulada>
+                    </p>
+                  )}
+                  {e.detalles_baja && (
+                    <p className="break-words">
+                      <LineaRotulada
+                        rotulo={t("per_detalles_baja", "Detalles de la baja")}
+                      >
+                        {e.detalles_baja}
+                      </LineaRotulada>
+                    </p>
+                  )}
+                  {e.alta_por && (
+                    <p className="break-words">
+                      <LineaRotulada
+                        rotulo={t("per_alta_por", "Alta por")}
+                        dosPuntos={false}
+                      >
+                        {e.alta_por}
+                      </LineaRotulada>
+                    </p>
+                  )}
+                  {e.baja_por && (
+                    <p className="break-words">
+                      <LineaRotulada
+                        rotulo={t("per_baja_por", "Baja por")}
+                        dosPuntos={false}
+                      >
+                        {e.baja_por}
+                      </LineaRotulada>
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Seccion>
+    </div>
+  );
+}
+
+export default SuperAdminPersonData;

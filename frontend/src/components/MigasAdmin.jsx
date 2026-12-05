@@ -7,6 +7,7 @@
  *
  *  - Paneles del superadmin (solo él las ve):
  *      Configuración › Administración del sitio › <panel>
+ *      (incluye Superadministradores, /admin/superadmins)
  *  - Gestión de personas (superadmin y coordinador, secretario o servicio):
  *      Gestión de personas › Personas | Grupos | Encargados de departamentos
  *      | Nueva persona | Ficha | Editar
@@ -43,6 +44,13 @@ const PANELES_SUPER = {
   ],
   "/admin/motivos": ["nav_admin_motivos", "Motivos de puestos"],
   "/admin/modulos": ["nav_admin_modules", "Módulos del sistema"],
+  "/admin/superadmins": ["nav_admin_superadmins", "Superadministradores"],
+};
+
+// Ancho propio de algunos paneles (por defecto, max-w-6xl), para que las migas
+// queden alineadas con su contenido.
+const ANCHOS_PANELES = {
+  "/admin/superadmins": "max-w-4xl",
 };
 
 // Devuelve { acceso: "super" | "encargado", items, ancho? } o null si la
@@ -51,6 +59,7 @@ function migasDe(ruta, buscar) {
   if (Object.hasOwn(PANELES_SUPER, ruta)) {
     return {
       acceso: "super",
+      ancho: ANCHOS_PANELES[ruta],
       items: [
         { r: CONFIG },
         { r: SITIO, to: "/admin/sitio" },

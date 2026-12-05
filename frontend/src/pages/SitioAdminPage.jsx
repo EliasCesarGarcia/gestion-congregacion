@@ -24,6 +24,7 @@ import {
   ChevronRight,
   LayoutDashboard,
   ListChecks,
+  ShieldCheck,
   SlidersHorizontal,
   Tag,
 } from "lucide-react";
@@ -74,6 +75,15 @@ function SitioAdminPage() {
       ayuda: t(
         "sitio_ayuda_modulos",
         "Los departamentos y módulos que se ofrecen en el sistema.",
+      ),
+    },
+    {
+      to: "/admin/superadmins",
+      icono: ShieldCheck,
+      titulo: t("nav_admin_superadmins", "Superadministradores"),
+      ayuda: t(
+        "sitio_ayuda_superadmins",
+        "Quiénes tienen acceso total al sitio, con su historial.",
       ),
     },
   ];
