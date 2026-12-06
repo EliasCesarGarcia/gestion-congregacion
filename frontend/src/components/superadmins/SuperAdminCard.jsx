@@ -237,7 +237,10 @@ function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
         <Boton
           variante="suave"
           icono={ExternalLink}
-          onClick={() => navigate(`/personas/${fila.persona_id}`)}
+          onClick={() =>
+            // ?volver=superadmins: la ficha vuelve a esta pantalla (lib/backOrigin.js)
+            navigate(`/personas/${fila.persona_id}?volver=superadmins`)
+          }
         >
           {t("sa_ver_ficha", "Ver ficha")}
         </Boton>

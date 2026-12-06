@@ -8,13 +8,14 @@
  * Tres pestañas (teclado: flechas, Inicio y Fin):
  *  1. Datos: personales (foto, ID, usuario...), contacto, situación y registro
  *     (fecha de alta y de baja en bloques fijos, tiempo en alta y notas). En PC
- *     va en dos columnas.
+ *     va en dos columnas con las filas alineadas: Datos personales | Contacto
+ *     arriba y Situación | Registro abajo, a la misma altura.
  *  2. Congregación: la congregación a la que pertenece (la persona tiene que
  *     existir en una cargada en el sitio).
  *  3. Altas y bajas: cada período con sus fechas, tiempo y motivos.
  *
- * Reglas del proyecto: todo el texto a la izquierda (solo los títulos van
- * centrados); "Desde" y "Hasta" en bloques separados y siempre en el mismo
+ * Reglas del proyecto: todo el texto a la izquierda (los subtítulos de las
+ * secciones van alineados a la izquierda); "Desde" y "Hasta" en bloques separados y siempre en el mismo
  * lugar, con el tiempo total; los rótulos con dos puntos van en negrita
  * (LineaRotulada); textos con t("clave", "Español"); colores jw-*; tamaños en
  * rem; propiedades lógicas; sin opacity-* (se usa jw-texto-suave).
@@ -47,11 +48,11 @@ function Fila({ etiqueta, children }) {
   );
 }
 
-// Una sección con su título centrado.
+// Una sección con su subtítulo alineado a la izquierda.
 function Seccion({ titulo, children }) {
   return (
     <section className="space-y-1 text-start">
-      <TituloSeccion>{titulo}</TituloSeccion>
+      <TituloSeccion alinear="inicio">{titulo}</TituloSeccion>
       {children}
     </section>
   );
@@ -240,140 +241,135 @@ function SuperAdminPersonData({ personaId }) {
         aria-labelledby={`${idBase}-tab-datos`}
         hidden={pestana !== "datos"}
       >
+        {/* Grilla de dos columnas: Datos personales | Contacto y, debajo,
+            Situación | Registro (cada fila arranca a la misma altura). */}
         <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
-          <div className="space-y-6">
-            <Seccion titulo={t("sa_s_datos", "Datos personales")}>
-              <div className="flex items-center gap-4 py-2">
-                <PersonAvatar
-                  key={p.foto_url}
-                  nombre={nombreCompleto}
-                  fotoUrl={p.foto_url}
-                  ancho={200}
-                  className="h-20 w-20 text-xl"
-                />
-                <div className="flex flex-wrap gap-1">
-                  <Etiqueta tono={deBaja ? "aviso" : "ok"}>
-                    {deBaja ? t("per_baja", "Baja") : t("per_alta", "Alta")}
-                  </Etiqueta>
-                  <Etiqueta>{condicionTexto}</Etiqueta>
-                </div>
-              </div>
-              <dl className="divide-y divide-jw-borde-suave">
-                <Fila etiqueta={t("per_id", "ID")}>
-                  <span className="tabular-nums">{p.id}</span>
-                </Fila>
-                <Fila etiqueta={t("per_f_apellido", "Apellido")}>{p.apellido}</Fila>
-                <Fila etiqueta={t("per_f_nombre", "Nombre")}>{p.nombre}</Fila>
-                <Fila etiqueta={t("sa_usuario", "Usuario")}>
-                  {p.usuario || SIN_DATO}
-                </Fila>
-              </dl>
-            </Seccion>
-
-            <Seccion titulo={t("per_s_situacion_ficha", "Situación")}>
-              <dl className="divide-y divide-jw-borde-suave">
-                <Fila etiqueta={t("per_f_sit1", "Situación 1")}>
-                  {p.situacion_1 || SIN_DATO}
-                </Fila>
-                <Fila etiqueta={t("per_f_sit2", "Situación 2")}>
-                  {p.situacion_2 || SIN_DATO}
-                </Fila>
-                <Fila etiqueta={t("per_f_sit3", "Situación 3")}>
-                  {p.situacion_3 || SIN_DATO}
-                </Fila>
-                <Fila etiqueta={t("per_cargo_app", "Cargo en la aplicación")}>
-                  {rol ? t(rol[0], rol[1]) : p.rol_app || SIN_DATO}
-                </Fila>
-                <Fila etiqueta={t("per_f_grupo", "Grupo")}>
-                  {p.grupo != null
-                    ? `${t("per_grupo", "Grupo")} ${p.grupo}`
-                    : t("per_sin_grupo", "Sin grupo")}
-                </Fila>
-              </dl>
-            </Seccion>
+        <Seccion titulo={t("sa_s_datos", "Datos personales")}>
+          <div className="flex items-center gap-4 py-2">
+            <PersonAvatar
+              key={p.foto_url}
+              nombre={nombreCompleto}
+              fotoUrl={p.foto_url}
+              ancho={200}
+              className="h-20 w-20 text-xl"
+            />
+            <div className="flex flex-wrap gap-1">
+              <Etiqueta tono={deBaja ? "aviso" : "ok"}>
+                {deBaja ? t("per_baja", "Baja") : t("per_alta", "Alta")}
+              </Etiqueta>
+              <Etiqueta>{condicionTexto}</Etiqueta>
+            </div>
           </div>
-
-          <div className="space-y-6">
-            <Seccion titulo={t("per_contacto", "Contacto")}>
-              {hayContacto ? (
-                <dl className="divide-y divide-jw-borde-suave">
-                  {telefono && (
-                    <Fila etiqueta={t("per_telefono", "Teléfono")}>
-                      {hrefTelefono ? (
-                        <a
-                          href={hrefTelefono}
-                          dir="ltr"
-                          aria-label={`${t("per_llamar", "Llamar")} ${telefono}`}
-                          className="inline-flex items-center gap-1.5 underline decoration-jw-border underline-offset-4 hover:decoration-current"
-                        >
-                          <Phone size={14} aria-hidden="true" />
-                          {telefono}
-                        </a>
-                      ) : (
-                        <span dir="ltr">{telefono}</span>
-                      )}
-                    </Fila>
-                  )}
-                  {p.email && (
-                    <Fila etiqueta={t("per_email", "Email")}>
-                      <a
-                        href={`mailto:${p.email}`}
-                        className="underline decoration-jw-border underline-offset-4 hover:decoration-current"
-                      >
-                        {p.email}
-                      </a>
-                    </Fila>
-                  )}
-                  {lineasDireccion.length > 0 && (
-                    <Fila etiqueta={t("per_direccion", "Dirección")}>
-                      {lineasDireccion.map((linea, i) => (
-                        <div key={i}>{linea}</div>
-                      ))}
-                    </Fila>
-                  )}
-                </dl>
-              ) : (
-                <p className="py-2 text-sm text-jw-texto-suave">
-                  {t("per_sin_contacto", "Sin datos de contacto.")}
-                </p>
-              )}
-            </Seccion>
-
-            <Seccion titulo={t("per_s_registro", "Registro")}>
-              <dl className="grid grid-cols-1 gap-2 py-2 sm:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
-                <Mosaico rotulo={t("per_fecha_alta", "Fecha de alta")}>
-                  <Fecha valor={p.fecha_alta} />
-                </Mosaico>
-                <Mosaico rotulo={t("per_fecha_baja", "Fecha de baja")}>
-                  {deBaja ? (
-                    <Fecha valor={p.fecha_baja} />
+          <dl className="divide-y divide-jw-borde-suave">
+            <Fila etiqueta={t("per_id", "ID")}>
+              <span className="tabular-nums">{p.id}</span>
+            </Fila>
+            <Fila etiqueta={t("per_f_apellido", "Apellido")}>{p.apellido}</Fila>
+            <Fila etiqueta={t("per_f_nombre", "Nombre")}>{p.nombre}</Fila>
+            <Fila etiqueta={t("sa_usuario", "Usuario")}>
+              {p.usuario || SIN_DATO}
+            </Fila>
+          </dl>
+        </Seccion>
+        <Seccion titulo={t("per_contacto", "Contacto")}>
+          {hayContacto ? (
+            <dl className="divide-y divide-jw-borde-suave">
+              {telefono && (
+                <Fila etiqueta={t("per_telefono", "Teléfono")}>
+                  {hrefTelefono ? (
+                    <a
+                      href={hrefTelefono}
+                      dir="ltr"
+                      aria-label={`${t("per_llamar", "Llamar")} ${telefono}`}
+                      className="inline-flex items-center gap-1.5 underline decoration-jw-border underline-offset-4 hover:decoration-current"
+                    >
+                      <Phone size={14} aria-hidden="true" />
+                      {telefono}
+                    </a>
                   ) : (
-                    <span aria-hidden="true">—</span>
+                    <span dir="ltr">{telefono}</span>
                   )}
-                </Mosaico>
-                <Mosaico
-                  rotulo={
-                    deBaja
-                      ? t("per_tiempo_alta", "Tiempo de alta")
-                      : t("per_antiguedad", "Antigüedad")
-                  }
-                >
-                  <Duracion
-                    desde={p.fecha_alta}
-                    hasta={p.fecha_baja}
-                    hastaHoy={!deBaja}
-                  />
-                </Mosaico>
-              </dl>
-              {p.detalles && (
-                <p className="whitespace-pre-line break-words text-sm text-jw-text-main">
-                  <LineaRotulada rotulo={t("per_detalles", "Detalles")}>
-                    {p.detalles}
-                  </LineaRotulada>
-                </p>
+                </Fila>
               )}
-            </Seccion>
-          </div>
+              {p.email && (
+                <Fila etiqueta={t("per_email", "Email")}>
+                  <a
+                    href={`mailto:${p.email}`}
+                    className="underline decoration-jw-border underline-offset-4 hover:decoration-current"
+                  >
+                    {p.email}
+                  </a>
+                </Fila>
+              )}
+              {lineasDireccion.length > 0 && (
+                <Fila etiqueta={t("per_direccion", "Dirección")}>
+                  {lineasDireccion.map((linea, i) => (
+                    <div key={i}>{linea}</div>
+                  ))}
+                </Fila>
+              )}
+            </dl>
+          ) : (
+            <p className="py-2 text-sm text-jw-texto-suave">
+              {t("per_sin_contacto", "Sin datos de contacto.")}
+            </p>
+          )}
+        </Seccion>
+        <Seccion titulo={t("per_s_situacion_ficha", "Situación")}>
+          <dl className="divide-y divide-jw-borde-suave">
+            <Fila etiqueta={t("per_f_sit1", "Situación 1")}>
+              {p.situacion_1 || SIN_DATO}
+            </Fila>
+            <Fila etiqueta={t("per_f_sit2", "Situación 2")}>
+              {p.situacion_2 || SIN_DATO}
+            </Fila>
+            <Fila etiqueta={t("per_f_sit3", "Situación 3")}>
+              {p.situacion_3 || SIN_DATO}
+            </Fila>
+            <Fila etiqueta={t("per_cargo_app", "Cargo en la aplicación")}>
+              {rol ? t(rol[0], rol[1]) : p.rol_app || SIN_DATO}
+            </Fila>
+            <Fila etiqueta={t("per_f_grupo", "Grupo")}>
+              {p.grupo != null
+                ? `${t("per_grupo", "Grupo")} ${p.grupo}`
+                : t("per_sin_grupo", "Sin grupo")}
+            </Fila>
+          </dl>
+        </Seccion>
+        <Seccion titulo={t("per_s_registro", "Registro")}>
+          <dl className="grid grid-cols-1 gap-2 py-2 sm:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
+            <Mosaico rotulo={t("per_fecha_alta", "Fecha de alta")}>
+              <Fecha valor={p.fecha_alta} />
+            </Mosaico>
+            <Mosaico rotulo={t("per_fecha_baja", "Fecha de baja")}>
+              {deBaja ? (
+                <Fecha valor={p.fecha_baja} />
+              ) : (
+                <span aria-hidden="true">—</span>
+              )}
+            </Mosaico>
+            <Mosaico
+              rotulo={
+                deBaja
+                  ? t("per_tiempo_alta", "Tiempo de alta")
+                  : t("per_antiguedad", "Antigüedad")
+              }
+            >
+              <Duracion
+                desde={p.fecha_alta}
+                hasta={p.fecha_baja}
+                hastaHoy={!deBaja}
+              />
+            </Mosaico>
+          </dl>
+          {p.detalles && (
+            <p className="whitespace-pre-line break-words text-sm text-jw-text-main">
+              <LineaRotulada rotulo={t("per_detalles", "Detalles")}>
+                {p.detalles}
+              </LineaRotulada>
+            </p>
+          )}
+        </Seccion>
         </div>
       </div>
 

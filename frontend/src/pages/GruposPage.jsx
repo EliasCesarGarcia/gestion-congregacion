@@ -85,7 +85,7 @@ function Encargado({ persona }) {
   }
   return (
     <span className="inline-flex flex-wrap items-center justify-start gap-2">
-      <Link to={`/personas/${persona.persona_id}`} className="hover:underline">
+      <Link to={`/personas/${persona.persona_id}?volver=grupos`} className="hover:underline">
         {persona.apellido} {persona.nombre}
       </Link>
       {persona.excepcion && (

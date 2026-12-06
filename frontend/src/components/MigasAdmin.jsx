@@ -17,6 +17,10 @@
  * /admin/cargos dibuja sus propias migas dentro de la página (su contenido
  * tiene ancho propio). La pantalla de entrada /admin/sitio, también.
  *
+ * ORIGEN: la ficha (y "Editar") pueden abrirse desde Personas, Grupos o
+ * Superadministradores. El enlace trae ?volver=<origen> (ver lib/backOrigin.js)
+ * y tanto el botón "Volver a ..." como las migas regresan a ese origen.
+ *
  * BOTÓN VOLVER: cada pantalla que está dentro de otra (un nivel más abajo)
  * lleva debajo de las migas un botón "Volver a ..." que va a la pantalla
  * anterior (BotonVolver). Se declara con `volver: { r, to }` en migasDe(). Las
@@ -35,12 +39,31 @@ import { useTranslation } from "react-i18next";
 import { AppContext } from "../context/AppContext";
 import Migas from "./ui/Migas";
 import BotonVolver from "./ui/BotonVolver";
+import { backOriginFrom, backQuery } from "../lib/backOrigin";
 
 const CONFIG = ["nav_config", "Configuración"];
 const SITIO = ["nav_config_sitio", "Administración del sitio"];
 const GRUPO = ["nav_group_personas", "Gestión de personas"];
 const PERSONAS = ["nav_personas", "Personas"];
 const CARGOS = ["nav_admin_cargos", "Cargos de la congregación"];
+
+// Migas de la pantalla de la que se llegó a una ficha (?volver=<origen>; ver
+// lib/backOrigin.js). Después van la ficha (y "Editar", si corresponde).
+const MIGAS_ORIGEN = {
+  superadmins: [
+    { r: CONFIG },
+    { r: SITIO, to: "/admin/sitio" },
+    {
+      r: ["nav_admin_superadmins", "Superadministradores"],
+      to: "/admin/superadmins",
+    },
+  ],
+  grupos: [
+    { r: GRUPO },
+    { r: PERSONAS, to: "/personas" },
+    { r: ["nav_personas_grupos", "Grupos"], to: "/personas/grupos" },
+  ],
+};
 
 // Paneles que solo ve el superadmin.
 const PANELES_SUPER = {
@@ -117,32 +140,39 @@ function migasDe(ruta, buscar) {
     };
   }
 
+  // Ficha y edición: vuelven a la pantalla de la que se llegó (?volver=...) o,
+  // si no hay origen, a Personas.
+  const origen = backOriginFrom(buscar);
+  const sufijo = backQuery(buscar);
+  const FICHA = ["nav_personas_ficha", "Ficha"];
+  const EDITAR = ["nav_personas_editar", "Editar"];
+
   const ficha = /^\/personas\/(\d+)$/.exec(ruta);
   if (ficha) {
     return {
       acceso: "encargado",
-      volver: { r: PERSONAS, to: "/personas" },
-      items: [
-        { r: GRUPO },
-        { r: PERSONAS, to: "/personas" },
-        { r: ["nav_personas_ficha", "Ficha"] },
-      ],
+      volver: origen
+        ? { r: origen.label, to: origen.to }
+        : { r: PERSONAS, to: "/personas" },
+      items: origen
+        ? [...MIGAS_ORIGEN[origen.key], { r: FICHA }]
+        : [{ r: GRUPO }, { r: PERSONAS, to: "/personas" }, { r: FICHA }],
     };
   }
   const editar = /^\/personas\/(\d+)\/editar$/.exec(ruta);
   if (editar) {
+    const aFicha = `/personas/${editar[1]}${sufijo}`;
     return {
       acceso: "encargado",
-      volver: {
-        r: ["nav_personas_ficha", "Ficha"],
-        to: `/personas/${editar[1]}`,
-      },
-      items: [
-        { r: GRUPO },
-        { r: PERSONAS, to: "/personas" },
-        { r: ["nav_personas_ficha", "Ficha"], to: `/personas/${editar[1]}` },
-        { r: ["nav_personas_editar", "Editar"] },
-      ],
+      volver: { r: FICHA, to: aFicha },
+      items: origen
+        ? [...MIGAS_ORIGEN[origen.key], { r: FICHA, to: aFicha }, { r: EDITAR }]
+        : [
+            { r: GRUPO },
+            { r: PERSONAS, to: "/personas" },
+            { r: FICHA, to: aFicha },
+            { r: EDITAR },
+          ],
     };
   }
 

@@ -13,8 +13,9 @@
  *  5. Detalles (notas), al final.
  *  Debajo, los historiales (HistorialPersona).
  *
- * El botón "Volver a Personas" lo dibuja MigasAdmin (App.jsx), debajo de las
- * migas. La foto se arma con lib/profileImage.js (igual que el menú lateral).
+ * El botón "Volver a ..." lo dibuja MigasAdmin (App.jsx), debajo de las migas:
+ * vuelve a Personas, o a la pantalla de la que se llegó si el enlace trae
+ * ?volver=superadmins o ?volver=grupos (ver lib/backOrigin.js). La foto se arma con lib/profileImage.js (igual que el menú lateral).
  *
  * Todo el texto va alineado a la izquierda; solo los títulos de sección van
  * centrados (TituloSeccion).
@@ -24,7 +25,7 @@
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { Loader2, Pencil, Phone } from "lucide-react";
@@ -37,6 +38,7 @@ import HistorialPersona from "../components/personas/HistorialPersona";
 import BajaReactivarPersona from "../components/personas/BajaReactivarPersona";
 import { ROLES } from "../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../lib/fechas";
+import { backQuery } from "../lib/backOrigin";
 import { profileImageUrl } from "../lib/profileImage";
 
 // Una fila "etiqueta / valor" dentro de un bloque, todo a la izquierda:
@@ -67,6 +69,9 @@ function FichaPersonaPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
+  const { search } = useLocation();
+  // Si se llegó desde otra pantalla (?volver=...), se arrastra hasta "Editar".
+  const sufijoVolver = backQuery(search);
   const { permisos } = useContext(AppContext);
   const autorizado =
     permisos.cargado &&
@@ -225,7 +230,7 @@ function FichaPersonaPage() {
             variante="suave"
             icono={Pencil}
             className="shrink-0"
-            onClick={() => navigate(`/personas/${id}/editar`)}
+            onClick={() => navigate(`/personas/${id}/editar${sufijoVolver}`)}
           >
             {t("per_editar_boton", "Editar")}
           </Boton>

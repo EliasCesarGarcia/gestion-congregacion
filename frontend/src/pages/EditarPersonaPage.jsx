@@ -17,12 +17,14 @@
  * moviendo a la persona).
  *
  * El botón "Volver a Ficha" lo dibuja MigasAdmin (App.jsx), debajo de las migas.
+ * Si se llegó a la ficha desde otra pantalla (?volver=superadmins o
+ * ?volver=grupos), ese origen se conserva al volver y al guardar.
  *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla; el backend decide.
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { Loader2 } from "lucide-react";
@@ -31,6 +33,7 @@ import Boton from "../components/ui/Boton";
 import Confirmacion from "../components/ui/Confirmacion";
 import FormularioPersona from "../components/personas/FormularioPersona";
 import { FORM_PERSONA_VACIO } from "../config/personasConfig";
+import { backQuery } from "../lib/backOrigin";
 import { fechaCorta } from "../lib/fechas";
 import {
   armarContacto,
@@ -88,6 +91,9 @@ function EditarPersonaPage() {
   const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
+  const { search } = useLocation();
+  // Si se llegó desde otra pantalla (?volver=...), la ficha lo conserva al volver.
+  const sufijoVolver = backQuery(search);
   const { permisos } = useContext(AppContext);
   const autorizado =
     permisos.cargado &&
@@ -237,7 +243,7 @@ function EditarPersonaPage() {
     setConfirmar((c) => ({ ...c, enviando: true, error: "" }));
     try {
       await axios.post("/api/personas/editar", armarCuerpo());
-      navigate(`/personas/${id}`);
+      navigate(`/personas/${id}${sufijoVolver}`);
     } catch (err) {
       setConfirmar({
         abierto: true,
@@ -306,7 +312,7 @@ function EditarPersonaPage() {
         />
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-          <Boton variante="suave" onClick={() => navigate(`/personas/${id}`)}>
+          <Boton variante="suave" onClick={() => navigate(`/personas/${id}${sufijoVolver}`)}>
             {t("ui_cancelar", "Cancelar")}
           </Boton>
           <Boton type="submit">
