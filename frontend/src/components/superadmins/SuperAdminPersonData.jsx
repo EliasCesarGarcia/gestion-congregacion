@@ -2,16 +2,16 @@
  * ARCHIVO: SuperAdminPersonData.jsx
  * UBICACIÓN: frontend/src/components/superadmins/SuperAdminPersonData.jsx
  * DESCRIPCIÓN: Datos completos de una persona que es o fue superadmin, en
- * solo lectura. Se abre desde la tarjeta de "Superadministradores" y pide los
+ * solo lectura. Se muestra dentro del acordeón de SuperAdminCard y pide los
  * datos recién al abrirse: GET /api/admin/superadmins/persona?persona_id=.
  *
- * Secciones, de lo más importante a lo menos:
- *  1. Datos personales (foto, ID, apellido, nombre, usuario, estado, condición).
- *  2. Contacto (teléfono, email y dirección).
- *  3. Situación (1, 2 y 3, cargo en la aplicación y grupo).
- *  4. Registro: fecha de alta y de baja en bloques fijos, tiempo en alta y notas.
- *  5. Congregación a la que pertenece (la persona tiene que existir en una).
- *  6. Altas y bajas: cada período con sus fechas, tiempo y motivos.
+ * Tres pestañas (teclado: flechas, Inicio y Fin):
+ *  1. Datos: personales (foto, ID, usuario...), contacto, situación y registro
+ *     (fecha de alta y de baja en bloques fijos, tiempo en alta y notas). En PC
+ *     va en dos columnas.
+ *  2. Congregación: la congregación a la que pertenece (la persona tiene que
+ *     existir en una cargada en el sitio).
+ *  3. Altas y bajas: cada período con sus fechas, tiempo y motivos.
  *
  * Reglas del proyecto: todo el texto a la izquierda (solo los títulos van
  * centrados); "Desde" y "Hasta" en bloques separados y siempre en el mismo
@@ -20,7 +20,7 @@
  * rem; propiedades lógicas; sin opacity-* (se usa jw-texto-suave).
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { Loader2, Phone } from "lucide-react";
@@ -28,14 +28,17 @@ import Aviso from "../ui/Aviso";
 import Etiqueta from "../ui/Etiqueta";
 import LineaRotulada from "../ui/LineaRotulada";
 import TituloSeccion from "../ui/TituloSeccion";
+import PersonAvatar from "./PersonAvatar";
 import { ROLES } from "../../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../../lib/fechas";
+
+const SIN_DATO = "—";
 
 // Una fila "rótulo / valor": en el celular el rótulo va arriba del valor; en
 // pantallas anchas, en dos columnas alineadas.
 function Fila({ etiqueta, children }) {
   return (
-    <div className="flex flex-col gap-0.5 py-2.5 text-start sm:grid sm:grid-cols-[12rem_1fr] sm:items-baseline sm:gap-4">
+    <div className="flex flex-col gap-0.5 py-2 text-start sm:grid sm:grid-cols-[8.5rem_1fr] sm:items-baseline sm:gap-3">
       <dt className="text-sm text-jw-texto-suave">{etiqueta}</dt>
       <dd className="min-w-0 break-words text-sm font-medium text-jw-text-main">
         {children}
@@ -44,7 +47,7 @@ function Fila({ etiqueta, children }) {
   );
 }
 
-// Una sección con su título centrado y filas separadas por una línea fina.
+// Una sección con su título centrado.
 function Seccion({ titulo, children }) {
   return (
     <section className="space-y-1 text-start">
@@ -54,22 +57,24 @@ function Seccion({ titulo, children }) {
   );
 }
 
-// Un bloque "rótulo arriba, valor abajo" (para las fechas y el tiempo).
-function Dato({ rotulo, children }) {
+// Un mosaico "rótulo arriba, valor abajo" (fechas y tiempo).
+function Mosaico({ rotulo, children }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 rounded-control border border-jw-borde-suave bg-jw-card px-3 py-2">
       <dt className="text-xs text-jw-texto-suave">{rotulo}</dt>
-      <dd className="text-sm text-jw-text-main">{children}</dd>
+      <dd className="mt-0.5 text-sm font-medium text-jw-text-main">
+        {children}
+      </dd>
     </div>
   );
 }
 
-// Una fecha en su bloque: siempre de izquierda a derecha. Sin fecha, se avisa.
+// Una fecha: siempre de izquierda a derecha. Sin fecha, se avisa.
 function Fecha({ valor }) {
   const { t } = useTranslation();
   if (!valor) {
     return (
-      <span className="text-jw-texto-suave">
+      <span className="font-normal text-jw-texto-suave">
         {t("per_sin_fecha", "Sin fecha")}
       </span>
     );
@@ -89,7 +94,7 @@ function Duracion({ desde, hasta, hastaHoy }) {
     <span>
       {texto}
       {hastaHoy && (
-        <span className="block text-xs text-jw-texto-suave">
+        <span className="block text-xs font-normal text-jw-texto-suave">
           {t("per_hasta_hoy", "hasta hoy")}
         </span>
       )}
@@ -97,10 +102,14 @@ function Duracion({ desde, hasta, hastaHoy }) {
   );
 }
 
-const SIN_DATO = "—";
+// ---------------------------------------------------------------------------
+
+const PESTANAS = ["datos", "congregacion", "estados"];
 
 function SuperAdminPersonData({ personaId }) {
   const { t } = useTranslation();
+  const idBase = useId();
+  const [pestana, setPestana] = useState("datos");
   // `id` dice a qué persona pertenecen los datos (si no coincide, está cargando).
   const [estado, setEstado] = useState({ id: 0, datos: null, error: "" });
   const cargando = estado.id !== personaId;
@@ -130,17 +139,24 @@ function SuperAdminPersonData({ personaId }) {
 
   if (cargando) {
     return (
-      <div className="flex justify-center py-6" role="status">
+      <div className="flex justify-center border-t border-jw-borde-control py-6" role="status">
         <Loader2 className="h-5 w-5 animate-spin text-jw-accent" />
         <span className="sr-only">{t("per_cargando", "Cargando…")}</span>
       </div>
     );
   }
-  if (estado.error) return <Aviso tono="error">{estado.error}</Aviso>;
+  if (estado.error) {
+    return (
+      <div className="border-t border-jw-borde-control p-4">
+        <Aviso tono="error">{estado.error}</Aviso>
+      </div>
+    );
+  }
 
   const { persona: p, congregacion: c, estados } = estado.datos;
   const deBaja = p.estado === "BAJA";
   const rol = ROLES[p.rol_app];
+  const nombreCompleto = `${p.apellido} ${p.nombre}`;
 
   const condicionTexto =
     p.condicion === "A"
@@ -169,311 +185,389 @@ function SuperAdminPersonData({ personaId }) {
       ].filter(Boolean)
     : [];
 
+  const etiquetas = {
+    datos: t("sa_tab_datos", "Datos"),
+    congregacion: t("nav_congregation", "Congregación"),
+    estados: t("per_h_estado", "Altas y bajas"),
+  };
+
+  // Teclado: flechas, Inicio y Fin cambian de pestaña y llevan el foco.
+  const alTeclear = (e) => {
+    const i = PESTANAS.indexOf(pestana);
+    let destino = null;
+    if (e.key === "ArrowRight") destino = PESTANAS[(i + 1) % PESTANAS.length];
+    if (e.key === "ArrowLeft")
+      destino = PESTANAS[(i - 1 + PESTANAS.length) % PESTANAS.length];
+    if (e.key === "Home") destino = PESTANAS[0];
+    if (e.key === "End") destino = PESTANAS[PESTANAS.length - 1];
+    if (destino) {
+      e.preventDefault();
+      setPestana(destino);
+      document.getElementById(`${idBase}-tab-${destino}`)?.focus();
+    }
+  };
+
   return (
-    <div className="space-y-6 border-t border-jw-borde-suave pt-5 text-start">
-      {/* 1. Datos personales */}
-      <Seccion titulo={t("sa_s_datos", "Datos personales")}>
-        <div className="flex items-center gap-4 py-2">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-jw-border bg-jw-body text-xl text-jw-text-main">
-            {p.foto_url ? (
-              <img src={p.foto_url} alt="" className="h-full w-full object-cover" />
-            ) : (
-              `${p.apellido?.[0] || ""}${p.nombre?.[0] || ""}`.toUpperCase()
-            )}
+    <div className="space-y-4 border-t border-jw-borde-control p-4 text-start">
+      {/* Pestañas */}
+      <div
+        role="tablist"
+        aria-label={t("sa_tabs_aria", "Secciones de los datos de la persona")}
+        className="flex flex-wrap gap-2"
+        onKeyDown={alTeclear}
+      >
+        {PESTANAS.map((clave) => (
+          <button
+            key={clave}
+            id={`${idBase}-tab-${clave}`}
+            type="button"
+            role="tab"
+            aria-selected={pestana === clave}
+            aria-controls={`${idBase}-panel-${clave}`}
+            tabIndex={pestana === clave ? 0 : -1}
+            onClick={() => setPestana(clave)}
+            className="min-h-10 rounded-control border border-jw-borde-control bg-jw-card px-4 py-2 text-sm font-medium text-jw-text-main transition duration-200 ease-apple hover:border-jw-foco/70 hover:bg-jw-hover active:bg-jw-presionado aria-selected:border-jw-foco aria-selected:bg-jw-navy aria-selected:font-semibold aria-selected:text-jw-text-light aria-selected:ring-2 aria-selected:ring-jw-foco/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jw-foco"
+          >
+            {etiquetas[clave]}
+          </button>
+        ))}
+      </div>
+
+      {/* 1. Datos */}
+      <div
+        role="tabpanel"
+        id={`${idBase}-panel-datos`}
+        aria-labelledby={`${idBase}-tab-datos`}
+        hidden={pestana !== "datos"}
+      >
+        <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+          <div className="space-y-6">
+            <Seccion titulo={t("sa_s_datos", "Datos personales")}>
+              <div className="flex items-center gap-4 py-2">
+                <PersonAvatar
+                  key={p.foto_url}
+                  nombre={nombreCompleto}
+                  fotoUrl={p.foto_url}
+                  ancho={200}
+                  className="h-20 w-20 text-xl"
+                />
+                <div className="flex flex-wrap gap-1">
+                  <Etiqueta tono={deBaja ? "aviso" : "ok"}>
+                    {deBaja ? t("per_baja", "Baja") : t("per_alta", "Alta")}
+                  </Etiqueta>
+                  <Etiqueta>{condicionTexto}</Etiqueta>
+                </div>
+              </div>
+              <dl className="divide-y divide-jw-borde-suave">
+                <Fila etiqueta={t("per_id", "ID")}>
+                  <span className="tabular-nums">{p.id}</span>
+                </Fila>
+                <Fila etiqueta={t("per_f_apellido", "Apellido")}>{p.apellido}</Fila>
+                <Fila etiqueta={t("per_f_nombre", "Nombre")}>{p.nombre}</Fila>
+                <Fila etiqueta={t("sa_usuario", "Usuario")}>
+                  {p.usuario || SIN_DATO}
+                </Fila>
+              </dl>
+            </Seccion>
+
+            <Seccion titulo={t("per_s_situacion_ficha", "Situación")}>
+              <dl className="divide-y divide-jw-borde-suave">
+                <Fila etiqueta={t("per_f_sit1", "Situación 1")}>
+                  {p.situacion_1 || SIN_DATO}
+                </Fila>
+                <Fila etiqueta={t("per_f_sit2", "Situación 2")}>
+                  {p.situacion_2 || SIN_DATO}
+                </Fila>
+                <Fila etiqueta={t("per_f_sit3", "Situación 3")}>
+                  {p.situacion_3 || SIN_DATO}
+                </Fila>
+                <Fila etiqueta={t("per_cargo_app", "Cargo en la aplicación")}>
+                  {rol ? t(rol[0], rol[1]) : p.rol_app || SIN_DATO}
+                </Fila>
+                <Fila etiqueta={t("per_f_grupo", "Grupo")}>
+                  {p.grupo != null
+                    ? `${t("per_grupo", "Grupo")} ${p.grupo}`
+                    : t("per_sin_grupo", "Sin grupo")}
+                </Fila>
+              </dl>
+            </Seccion>
           </div>
-          <div className="flex flex-wrap gap-1">
-            <Etiqueta tono={deBaja ? "aviso" : "ok"}>
-              {deBaja ? t("per_baja", "Baja") : t("per_alta", "Alta")}
-            </Etiqueta>
-            <Etiqueta>{condicionTexto}</Etiqueta>
+
+          <div className="space-y-6">
+            <Seccion titulo={t("per_contacto", "Contacto")}>
+              {hayContacto ? (
+                <dl className="divide-y divide-jw-borde-suave">
+                  {telefono && (
+                    <Fila etiqueta={t("per_telefono", "Teléfono")}>
+                      {hrefTelefono ? (
+                        <a
+                          href={hrefTelefono}
+                          dir="ltr"
+                          aria-label={`${t("per_llamar", "Llamar")} ${telefono}`}
+                          className="inline-flex items-center gap-1.5 underline decoration-jw-border underline-offset-4 hover:decoration-current"
+                        >
+                          <Phone size={14} aria-hidden="true" />
+                          {telefono}
+                        </a>
+                      ) : (
+                        <span dir="ltr">{telefono}</span>
+                      )}
+                    </Fila>
+                  )}
+                  {p.email && (
+                    <Fila etiqueta={t("per_email", "Email")}>
+                      <a
+                        href={`mailto:${p.email}`}
+                        className="underline decoration-jw-border underline-offset-4 hover:decoration-current"
+                      >
+                        {p.email}
+                      </a>
+                    </Fila>
+                  )}
+                  {lineasDireccion.length > 0 && (
+                    <Fila etiqueta={t("per_direccion", "Dirección")}>
+                      {lineasDireccion.map((linea, i) => (
+                        <div key={i}>{linea}</div>
+                      ))}
+                    </Fila>
+                  )}
+                </dl>
+              ) : (
+                <p className="py-2 text-sm text-jw-texto-suave">
+                  {t("per_sin_contacto", "Sin datos de contacto.")}
+                </p>
+              )}
+            </Seccion>
+
+            <Seccion titulo={t("per_s_registro", "Registro")}>
+              <dl className="grid grid-cols-1 gap-2 py-2 sm:grid-cols-3 md:grid-cols-1 xl:grid-cols-3">
+                <Mosaico rotulo={t("per_fecha_alta", "Fecha de alta")}>
+                  <Fecha valor={p.fecha_alta} />
+                </Mosaico>
+                <Mosaico rotulo={t("per_fecha_baja", "Fecha de baja")}>
+                  {deBaja ? (
+                    <Fecha valor={p.fecha_baja} />
+                  ) : (
+                    <span aria-hidden="true">—</span>
+                  )}
+                </Mosaico>
+                <Mosaico
+                  rotulo={
+                    deBaja
+                      ? t("per_tiempo_alta", "Tiempo de alta")
+                      : t("per_antiguedad", "Antigüedad")
+                  }
+                >
+                  <Duracion
+                    desde={p.fecha_alta}
+                    hasta={p.fecha_baja}
+                    hastaHoy={!deBaja}
+                  />
+                </Mosaico>
+              </dl>
+              {p.detalles && (
+                <p className="whitespace-pre-line break-words text-sm text-jw-text-main">
+                  <LineaRotulada rotulo={t("per_detalles", "Detalles")}>
+                    {p.detalles}
+                  </LineaRotulada>
+                </p>
+              )}
+            </Seccion>
           </div>
         </div>
-        <dl className="divide-y divide-jw-borde-suave">
-          <Fila etiqueta={t("per_id", "ID")}>
-            <span className="tabular-nums">{p.id}</span>
-          </Fila>
-          <Fila etiqueta={t("per_f_apellido", "Apellido")}>{p.apellido}</Fila>
-          <Fila etiqueta={t("per_f_nombre", "Nombre")}>{p.nombre}</Fila>
-          <Fila etiqueta={t("sa_usuario", "Usuario")}>
-            {p.usuario || SIN_DATO}
-          </Fila>
-        </dl>
-      </Seccion>
+      </div>
 
-      {/* 2. Contacto */}
-      <Seccion titulo={t("per_contacto", "Contacto")}>
-        {hayContacto ? (
-          <dl className="divide-y divide-jw-borde-suave">
-            {telefono && (
-              <Fila etiqueta={t("per_telefono", "Teléfono")}>
-                {hrefTelefono ? (
-                  <a
-                    href={hrefTelefono}
-                    dir="ltr"
-                    aria-label={`${t("per_llamar", "Llamar")} ${telefono}`}
-                    className="inline-flex items-center gap-1.5 underline decoration-jw-border underline-offset-4 hover:decoration-current"
-                  >
-                    <Phone size={14} aria-hidden="true" />
-                    {telefono}
-                  </a>
-                ) : (
-                  <span dir="ltr">{telefono}</span>
-                )}
-              </Fila>
-            )}
-            {p.email && (
-              <Fila etiqueta={t("per_email", "Email")}>
-                <a
-                  href={`mailto:${p.email}`}
-                  className="underline decoration-jw-border underline-offset-4 hover:decoration-current"
-                >
-                  {p.email}
-                </a>
-              </Fila>
-            )}
-            {lineasDireccion.length > 0 && (
-              <Fila etiqueta={t("per_direccion", "Dirección")}>
-                {lineasDireccion.map((linea, i) => (
-                  <div key={i}>{linea}</div>
-                ))}
-              </Fila>
-            )}
-          </dl>
-        ) : (
-          <p className="py-2.5 text-sm text-jw-texto-suave">
-            {t("per_sin_contacto", "Sin datos de contacto.")}
-          </p>
-        )}
-      </Seccion>
-
-      {/* 3. Situación */}
-      <Seccion titulo={t("per_s_situacion_ficha", "Situación")}>
-        <dl className="divide-y divide-jw-borde-suave">
-          <Fila etiqueta={t("per_f_sit1", "Situación 1")}>
-            {p.situacion_1 || SIN_DATO}
-          </Fila>
-          <Fila etiqueta={t("per_f_sit2", "Situación 2")}>
-            {p.situacion_2 || SIN_DATO}
-          </Fila>
-          <Fila etiqueta={t("per_f_sit3", "Situación 3")}>
-            {p.situacion_3 || SIN_DATO}
-          </Fila>
-          <Fila etiqueta={t("per_cargo_app", "Cargo en la aplicación")}>
-            {rol ? t(rol[0], rol[1]) : p.rol_app || SIN_DATO}
-          </Fila>
-          <Fila etiqueta={t("per_f_grupo", "Grupo")}>
-            {p.grupo != null
-              ? `${t("per_grupo", "Grupo")} ${p.grupo}`
-              : t("per_sin_grupo", "Sin grupo")}
-          </Fila>
-        </dl>
-      </Seccion>
-
-      {/* 4. Registro: fechas en bloques fijos, tiempo en alta y notas */}
-      <Seccion titulo={t("per_s_registro", "Registro")}>
-        <dl className="grid grid-cols-1 gap-3 py-2.5 sm:grid-cols-3">
-          <Dato rotulo={t("per_fecha_alta", "Fecha de alta")}>
-            <Fecha valor={p.fecha_alta} />
-          </Dato>
-          <Dato rotulo={t("per_fecha_baja", "Fecha de baja")}>
-            {deBaja ? <Fecha valor={p.fecha_baja} /> : <span aria-hidden="true">—</span>}
-          </Dato>
-          <Dato
-            rotulo={
-              deBaja
-                ? t("per_tiempo_alta", "Tiempo de alta")
-                : t("per_antiguedad", "Antigüedad")
-            }
-          >
-            <Duracion
-              desde={p.fecha_alta}
-              hasta={p.fecha_baja}
-              hastaHoy={!deBaja}
-            />
-          </Dato>
-        </dl>
-        {p.detalles && (
-          <p className="whitespace-pre-line break-words pt-1 text-sm text-jw-text-main">
-            <LineaRotulada rotulo={t("per_detalles", "Detalles")}>
-              {p.detalles}
-            </LineaRotulada>
-          </p>
-        )}
-      </Seccion>
-
-      {/* 5. Congregación */}
-      <Seccion titulo={t("nav_congregation", "Congregación")}>
-        {c ? (
-          <div className="space-y-2 py-2.5 text-sm text-jw-text-main">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="min-w-0 break-words text-base font-semibold">
-                {c.nombre}
-                {c.numero_congregacion ? ` · ${c.numero_congregacion}` : ""}
-              </p>
-              <Etiqueta tono={c.activa ? "ok" : "neutro"}>
-                {c.activa
-                  ? t("cong_estado_activa", "Habilitada")
-                  : t("cong_estado_deshab", "Deshabilitada")}
-              </Etiqueta>
-            </div>
-            <p>
-              <LineaRotulada rotulo={t("cong_personas_lbl", "Personas en alta")}>
-                {c.personas}
-              </LineaRotulada>
-            </p>
-            {c.direccion && (
-              <p className="break-words">
-                <LineaRotulada rotulo={t("cong_f_direccion", "Dirección")}>
-                  {c.direccion}
-                </LineaRotulada>
-              </p>
-            )}
-            {ubicacionCong.map((linea, i) => (
-              <p key={i} className="break-words">
-                {linea}
-              </p>
-            ))}
-            {c.codigo_postal && (
+      {/* 2. Congregación */}
+      <div
+        role="tabpanel"
+        id={`${idBase}-panel-congregacion`}
+        aria-labelledby={`${idBase}-tab-congregacion`}
+        hidden={pestana !== "congregacion"}
+      >
+        <Seccion titulo={t("nav_congregation", "Congregación")}>
+          {c ? (
+            <div className="space-y-2 py-2 text-sm text-jw-text-main">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="min-w-0 break-words text-base font-semibold">
+                  {c.nombre}
+                  {c.numero_congregacion ? ` · ${c.numero_congregacion}` : ""}
+                </p>
+                <Etiqueta tono={c.activa ? "ok" : "neutro"}>
+                  {c.activa
+                    ? t("cong_estado_activa", "Habilitada")
+                    : t("cong_estado_deshab", "Deshabilitada")}
+                </Etiqueta>
+              </div>
               <p>
                 <LineaRotulada
-                  rotulo={t("cong_f_codigo_postal", "Código postal")}
+                  rotulo={t("cong_personas_lbl", "Personas en alta")}
                 >
-                  {c.codigo_postal}
+                  {c.personas}
                 </LineaRotulada>
               </p>
-            )}
-            <p className="flex flex-wrap gap-x-4 gap-y-1">
-              {c.circuito && (
-                <span>
-                  <LineaRotulada rotulo={t("cong_f_circuito", "Circuito")}>
-                    {c.circuito}
+              {c.direccion && (
+                <p className="break-words">
+                  <LineaRotulada rotulo={t("cong_f_direccion", "Dirección")}>
+                    {c.direccion}
                   </LineaRotulada>
-                </span>
+                </p>
               )}
-              {c.region && (
-                <span>
-                  <LineaRotulada rotulo={t("cong_f_region", "Región")}>
-                    {c.region}
+              {ubicacionCong.map((linea, i) => (
+                <p key={i} className="break-words">
+                  {linea}
+                </p>
+              ))}
+              {c.codigo_postal && (
+                <p>
+                  <LineaRotulada
+                    rotulo={t("cong_f_codigo_postal", "Código postal")}
+                  >
+                    {c.codigo_postal}
                   </LineaRotulada>
-                </span>
+                </p>
               )}
-              {c.zona_horaria && (
-                <span>
-                  <LineaRotulada rotulo={t("cong_f_zona", "Zona horaria")}>
-                    {c.zona_horaria}
-                  </LineaRotulada>
-                </span>
-              )}
-            </p>
-          </div>
-        ) : (
-          <Aviso tono="aviso" className="mt-2">
-            {t(
-              "sa_sin_congregacion",
-              "Esta persona no pertenece a ninguna congregación cargada en el sitio.",
-            )}
-          </Aviso>
-        )}
-      </Seccion>
-
-      {/* 6. Altas y bajas, con motivos */}
-      <Seccion titulo={t("per_h_estado", "Altas y bajas")}>
-        {estados.length === 0 ? (
-          <p className="py-2.5 text-sm text-jw-texto-suave">
-            {t("per_sin_registros", "Sin registros.")}
-          </p>
-        ) : (
-          <ul className="divide-y divide-jw-borde-suave">
-            {estados.map((e) => (
-              <li key={e.id} className="space-y-2 py-3">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-medium text-jw-text-main">
-                    {t("per_h_periodo_alta", "Período de alta")}
-                  </p>
-                  {e.vigente ? (
-                    <Etiqueta tono="ok">{t("per_vigente", "Vigente")}</Etiqueta>
-                  ) : (
-                    <Etiqueta>{t("per_finalizado", "Finalizado")}</Etiqueta>
-                  )}
-                </div>
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <Dato rotulo={t("per_h_alta", "Alta")}>
-                    <Fecha valor={e.fecha_alta} />
-                  </Dato>
-                  <Dato rotulo={t("per_h_baja", "Baja")}>
-                    {e.vigente ? (
-                      <span aria-hidden="true">—</span>
-                    ) : (
-                      <Fecha valor={e.fecha_baja} />
-                    )}
-                  </Dato>
-                  <Dato rotulo={t("per_h_duracion", "Duración")}>
-                    <Duracion
-                      desde={e.fecha_alta}
-                      hasta={e.fecha_baja}
-                      hastaHoy={e.vigente}
-                    />
-                  </Dato>
-                </dl>
-                <div className="space-y-0.5 text-xs text-jw-text-main">
-                  <p className="break-words">
-                    <LineaRotulada rotulo={t("per_motivo_alta", "Motivo de alta")}>
-                      {e.motivo_alta || SIN_DATO}
+              <p className="flex flex-wrap gap-x-4 gap-y-1">
+                {c.circuito && (
+                  <span>
+                    <LineaRotulada rotulo={t("cong_f_circuito", "Circuito")}>
+                      {c.circuito}
                     </LineaRotulada>
-                  </p>
-                  {e.detalles_alta && (
+                  </span>
+                )}
+                {c.region && (
+                  <span>
+                    <LineaRotulada rotulo={t("cong_f_region", "Región")}>
+                      {c.region}
+                    </LineaRotulada>
+                  </span>
+                )}
+                {c.zona_horaria && (
+                  <span>
+                    <LineaRotulada rotulo={t("cong_f_zona", "Zona horaria")}>
+                      {c.zona_horaria}
+                    </LineaRotulada>
+                  </span>
+                )}
+              </p>
+            </div>
+          ) : (
+            <Aviso tono="aviso" className="mt-2">
+              {t(
+                "sa_sin_congregacion",
+                "Esta persona no pertenece a ninguna congregación cargada en el sitio.",
+              )}
+            </Aviso>
+          )}
+        </Seccion>
+      </div>
+
+      {/* 3. Altas y bajas, con motivos */}
+      <div
+        role="tabpanel"
+        id={`${idBase}-panel-estados`}
+        aria-labelledby={`${idBase}-tab-estados`}
+        hidden={pestana !== "estados"}
+      >
+        <Seccion titulo={t("per_h_estado", "Altas y bajas")}>
+          {estados.length === 0 ? (
+            <p className="py-2 text-sm text-jw-texto-suave">
+              {t("per_sin_registros", "Sin registros.")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-jw-borde-suave">
+              {estados.map((e) => (
+                <li key={e.id} className="space-y-2 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-jw-text-main">
+                      {t("per_h_periodo_alta", "Período de alta")}
+                    </p>
+                    {e.vigente ? (
+                      <Etiqueta tono="ok">{t("per_vigente", "Vigente")}</Etiqueta>
+                    ) : (
+                      <Etiqueta>{t("per_finalizado", "Finalizado")}</Etiqueta>
+                    )}
+                  </div>
+                  <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <Mosaico rotulo={t("per_h_alta", "Alta")}>
+                      <Fecha valor={e.fecha_alta} />
+                    </Mosaico>
+                    <Mosaico rotulo={t("per_h_baja", "Baja")}>
+                      {e.vigente ? (
+                        <span aria-hidden="true">—</span>
+                      ) : (
+                        <Fecha valor={e.fecha_baja} />
+                      )}
+                    </Mosaico>
+                    <Mosaico rotulo={t("per_h_duracion", "Duración")}>
+                      <Duracion
+                        desde={e.fecha_alta}
+                        hasta={e.fecha_baja}
+                        hastaHoy={e.vigente}
+                      />
+                    </Mosaico>
+                  </dl>
+                  <div className="space-y-0.5 text-xs text-jw-text-main">
                     <p className="break-words">
                       <LineaRotulada
-                        rotulo={t("per_detalles_alta", "Detalles del alta")}
+                        rotulo={t("per_motivo_alta", "Motivo de alta")}
                       >
-                        {e.detalles_alta}
+                        {e.motivo_alta || SIN_DATO}
                       </LineaRotulada>
                     </p>
-                  )}
-                  {!e.vigente && (
-                    <p className="break-words">
-                      <LineaRotulada
-                        rotulo={t("per_motivo_baja", "Motivo de baja")}
-                      >
-                        {e.motivo_baja || SIN_DATO}
-                      </LineaRotulada>
-                    </p>
-                  )}
-                  {e.detalles_baja && (
-                    <p className="break-words">
-                      <LineaRotulada
-                        rotulo={t("per_detalles_baja", "Detalles de la baja")}
-                      >
-                        {e.detalles_baja}
-                      </LineaRotulada>
-                    </p>
-                  )}
-                  {e.alta_por && (
-                    <p className="break-words">
-                      <LineaRotulada
-                        rotulo={t("per_alta_por", "Alta por")}
-                        dosPuntos={false}
-                      >
-                        {e.alta_por}
-                      </LineaRotulada>
-                    </p>
-                  )}
-                  {e.baja_por && (
-                    <p className="break-words">
-                      <LineaRotulada
-                        rotulo={t("per_baja_por", "Baja por")}
-                        dosPuntos={false}
-                      >
-                        {e.baja_por}
-                      </LineaRotulada>
-                    </p>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Seccion>
+                    {e.detalles_alta && (
+                      <p className="break-words">
+                        <LineaRotulada
+                          rotulo={t("per_detalles_alta", "Detalles del alta")}
+                        >
+                          {e.detalles_alta}
+                        </LineaRotulada>
+                      </p>
+                    )}
+                    {!e.vigente && (
+                      <p className="break-words">
+                        <LineaRotulada
+                          rotulo={t("per_motivo_baja", "Motivo de baja")}
+                        >
+                          {e.motivo_baja || SIN_DATO}
+                        </LineaRotulada>
+                      </p>
+                    )}
+                    {e.detalles_baja && (
+                      <p className="break-words">
+                        <LineaRotulada
+                          rotulo={t("per_detalles_baja", "Detalles de la baja")}
+                        >
+                          {e.detalles_baja}
+                        </LineaRotulada>
+                      </p>
+                    )}
+                    {e.alta_por && (
+                      <p className="break-words">
+                        <LineaRotulada
+                          rotulo={t("per_alta_por", "Alta por")}
+                          dosPuntos={false}
+                        >
+                          {e.alta_por}
+                        </LineaRotulada>
+                      </p>
+                    )}
+                    {e.baja_por && (
+                      <p className="break-words">
+                        <LineaRotulada
+                          rotulo={t("per_baja_por", "Baja por")}
+                          dosPuntos={false}
+                        >
+                          {e.baja_por}
+                        </LineaRotulada>
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Seccion>
+      </div>
     </div>
   );
 }

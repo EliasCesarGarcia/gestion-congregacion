@@ -19,6 +19,7 @@ type SuperAdminFila struct {
 	PersonaID      int     `json:"persona_id" gorm:"column:persona_id"`
 	Nombre         string  `json:"nombre" gorm:"column:nombre"`
 	Congregacion   string  `json:"congregacion" gorm:"column:congregacion"`
+	FotoURL        string  `json:"foto_url" gorm:"column:foto_url"`
 	FechaInicio    string  `json:"fecha_inicio" gorm:"column:fecha_inicio"`
 	FechaFin       *string `json:"fecha_fin" gorm:"column:fecha_fin"`
 	OtorgadoPor    string  `json:"otorgado_por" gorm:"column:otorgado_por"`

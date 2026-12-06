@@ -27,7 +27,6 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import {
-  ArrowLeft,
   ArrowRightLeft,
   Loader2,
   Plus,
@@ -394,14 +393,6 @@ function GruposPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-6 space-y-6 text-start">
-      <Link
-        to="/personas"
-        className="inline-flex items-center gap-1 text-sm text-jw-text-main opacity-70 hover:opacity-100"
-      >
-        <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
-        {t("per_volver", "Personas")}
-      </Link>
-
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-jw-text-main">

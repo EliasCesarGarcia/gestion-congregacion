@@ -16,14 +16,16 @@
  * como lectura (la situación se cambia con fecha en el paso 3.4 y el grupo
  * moviendo a la persona).
  *
+ * El botón "Volver a Ficha" lo dibuja MigasAdmin (App.jsx), debajo de las migas.
+ *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla; el backend decide.
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Boton from "../components/ui/Boton";
 import Confirmacion from "../components/ui/Confirmacion";
@@ -146,20 +148,9 @@ function EditarPersonaPage() {
     return <Navigate to="/" replace />;
   }
 
-  const volver = (
-    <Link
-      to={`/personas/${id}`}
-      className="inline-flex items-center gap-1 text-sm text-jw-text-main opacity-70 hover:opacity-100"
-    >
-      <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
-      {t("per_volver_ficha", "Ficha")}
-    </Link>
-  );
-
   if (cargando) {
     return (
       <div className="max-w-3xl mx-auto p-6 space-y-6">
-        {volver}
         <div className="flex justify-center py-10" role="status">
           <Loader2 className="w-5 h-5 animate-spin text-jw-accent" />
         </div>
@@ -170,7 +161,6 @@ function EditarPersonaPage() {
   if (carga.error) {
     return (
       <div className="max-w-3xl mx-auto p-6 space-y-6">
-        {volver}
         <p className="text-sm text-jw-text-main border border-red-500/50 bg-red-500/10 rounded-xl px-3 py-2">
           {carga.error}
         </p>
@@ -281,8 +271,6 @@ function EditarPersonaPage() {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6">
-      {volver}
-
       <div>
         <h1 className="text-xl font-semibold text-jw-text-main break-words">
           {t("per_editar", "Editar persona")}

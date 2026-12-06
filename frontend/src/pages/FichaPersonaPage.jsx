@@ -13,6 +13,9 @@
  *  5. Detalles (notas), al final.
  *  Debajo, los historiales (HistorialPersona).
  *
+ * El botón "Volver a Personas" lo dibuja MigasAdmin (App.jsx), debajo de las
+ * migas. La foto se arma con lib/profileImage.js (igual que el menú lateral).
+ *
  * Todo el texto va alineado a la izquierda; solo los títulos de sección van
  * centrados (TituloSeccion).
  *
@@ -21,10 +24,10 @@
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { ArrowLeft, Loader2, Pencil, Phone } from "lucide-react";
+import { Loader2, Pencil, Phone } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Tarjeta from "../components/ui/Tarjeta";
 import Boton from "../components/ui/Boton";
@@ -34,6 +37,7 @@ import HistorialPersona from "../components/personas/HistorialPersona";
 import BajaReactivarPersona from "../components/personas/BajaReactivarPersona";
 import { ROLES } from "../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../lib/fechas";
+import { profileImageUrl } from "../lib/profileImage";
 
 // Una fila "etiqueta / valor" dentro de un bloque, todo a la izquierda:
 // en el celular el rótulo va arriba del valor; en pantallas anchas, en dos
@@ -119,20 +123,9 @@ function FichaPersonaPage() {
     return <Navigate to="/" replace />;
   }
 
-  const volver = (
-    <Link
-      to="/personas"
-      className="inline-flex items-center gap-1 text-sm text-jw-text-main opacity-70 hover:opacity-100"
-    >
-      <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
-      {t("per_volver", "Personas")}
-    </Link>
-  );
-
   if (cargando) {
     return (
       <div className="max-w-3xl mx-auto p-6 space-y-6 text-start">
-        {volver}
         <div className="flex justify-center py-10" role="status">
           <Loader2 className="w-5 h-5 animate-spin text-jw-accent" />
         </div>
@@ -143,7 +136,6 @@ function FichaPersonaPage() {
   if (datos.error) {
     return (
       <div className="max-w-3xl mx-auto p-6 space-y-6 text-start">
-        {volver}
         <p className="text-sm text-jw-text-main border border-red-500/50 bg-red-500/10 rounded-xl px-3 py-2">
           {datos.error}
         </p>
@@ -190,8 +182,6 @@ function FichaPersonaPage() {
 
   return (
     <div className="max-w-3xl mx-auto p-6 space-y-6 text-start">
-      {volver}
-
       {mensaje && (
         <p
           role="status"
@@ -206,7 +196,11 @@ function FichaPersonaPage() {
         <div className="flex items-center gap-4 min-w-0 sm:flex-1">
           <div className="w-20 h-20 rounded-full overflow-hidden bg-jw-body border border-jw-border flex items-center justify-center text-xl text-jw-text-main shrink-0">
             {p.foto_url ? (
-              <img src={p.foto_url} alt="" className="w-full h-full object-cover" />
+              <img
+                src={profileImageUrl(p.foto_url, 200)}
+                alt=""
+                className="w-full h-full object-cover"
+              />
             ) : (
               `${p.apellido?.[0] || ""}${p.nombre?.[0] || ""}`.toUpperCase()
             )}

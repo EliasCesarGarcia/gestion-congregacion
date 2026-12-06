@@ -17,6 +17,12 @@
  * /admin/cargos dibuja sus propias migas dentro de la página (su contenido
  * tiene ancho propio). La pantalla de entrada /admin/sitio, también.
  *
+ * BOTÓN VOLVER: cada pantalla que está dentro de otra (un nivel más abajo)
+ * lleva debajo de las migas un botón "Volver a ..." que va a la pantalla
+ * anterior (BotonVolver). Se declara con `volver: { r, to }` en migasDe(). Las
+ * pantallas que dibujan su propio botón (Nueva persona, Cargos) no lo declaran.
+ * Las migas se mantienen siempre.
+ *
  * Para sumar una pantalla: agregar una línea en migasDe(). Cada migas es
  * { r: [clave de traducción, texto en español], to?: ruta }; las que no
  * llevan `to` son solo texto. `ancho` es el ancho máximo de la pantalla, para
@@ -28,6 +34,7 @@ import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AppContext } from "../context/AppContext";
 import Migas from "./ui/Migas";
+import BotonVolver from "./ui/BotonVolver";
 
 const CONFIG = ["nav_config", "Configuración"];
 const SITIO = ["nav_config_sitio", "Administración del sitio"];
@@ -60,6 +67,7 @@ function migasDe(ruta, buscar) {
     return {
       acceso: "super",
       ancho: ANCHOS_PANELES[ruta],
+      volver: { r: SITIO, to: "/admin/sitio" },
       items: [
         { r: CONFIG },
         { r: SITIO, to: "/admin/sitio" },
@@ -74,6 +82,7 @@ function migasDe(ruta, buscar) {
   if (ruta === "/personas/grupos") {
     return {
       acceso: "encargado",
+      volver: { r: PERSONAS, to: "/personas" },
       items: [
         { r: GRUPO },
         { r: PERSONAS, to: "/personas" },
@@ -112,6 +121,7 @@ function migasDe(ruta, buscar) {
   if (ficha) {
     return {
       acceso: "encargado",
+      volver: { r: PERSONAS, to: "/personas" },
       items: [
         { r: GRUPO },
         { r: PERSONAS, to: "/personas" },
@@ -123,6 +133,10 @@ function migasDe(ruta, buscar) {
   if (editar) {
     return {
       acceso: "encargado",
+      volver: {
+        r: ["nav_personas_ficha", "Ficha"],
+        to: `/personas/${editar[1]}`,
+      },
       items: [
         { r: GRUPO },
         { r: PERSONAS, to: "/personas" },
@@ -157,6 +171,14 @@ function MigasAdmin() {
       <Migas
         items={migas.items.map(({ r, to }) => ({ label: t(r[0], r[1]), to }))}
       />
+      {migas.volver && (
+        <div className="mt-3">
+          <BotonVolver
+            to={migas.volver.to}
+            destino={t(migas.volver.r[0], migas.volver.r[1])}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -240,6 +240,17 @@
   "sa_error_agregar": "The permission could not be granted.",
   "sa_error_quitar": "The permission could not be removed.",
 
+  "sa_copiar_id": "Copy ID",
+  "sa_copiado": "ID copied",
+  "sa_ver_ficha": "View record",
+  "sa_tab_datos": "Data",
+  "sa_tabs_aria": "Sections of the person's data",
+  "sa_permiso": "Permission",
+  "sa_permiso_servidor": "Defined on the server",
+  "sa_vigentes_corto": "Current",
+  "ui_volver_a": "Back to {{destino}}",
+  "migas_aria": "Navigation path",
+
   "security": {
     "seo": {
       "title": "Security Tips | Local Management",

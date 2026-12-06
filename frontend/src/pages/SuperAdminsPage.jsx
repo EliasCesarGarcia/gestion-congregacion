@@ -18,7 +18,10 @@
  * Backend: GET /api/admin/superadmins -> { titulares, vigentes, historial,
  * puede_gestionar }; POST /api/admin/superadmins/agregar y /quitar.
  *
- * Migas: las dibuja MigasAdmin (colocado en App.jsx); acá no se repiten.
+ * Arriba lleva tres contadores (titulares, vigentes e historial).
+ *
+ * Migas y botón "Volver a Administración del sitio": los dibuja MigasAdmin
+ * (colocado en App.jsx); acá no se repiten.
  *
  * Reglas del proyecto: texto a la izquierda (solo el encabezado y los títulos
  * de sección van centrados); textos con t("clave", "Español"); colores jw-*;
@@ -52,6 +55,18 @@ const QUITAR_CERRADO = {
   errorCampo: "",
   enviando: false,
 };
+
+// Contador de la parte de arriba: número grande y rótulo.
+function Contador({ valor, rotulo }) {
+  return (
+    <div className="rounded-tarjeta border border-jw-borde-suave bg-jw-card p-4 text-start shadow-tarjeta">
+      <span className="block text-2xl font-semibold tabular-nums text-jw-text-main">
+        {valor}
+      </span>
+      <span className="mt-1 block text-xs text-jw-texto-suave">{rotulo}</span>
+    </div>
+  );
+}
 
 function SuperAdminsPage() {
   const { t } = useTranslation();
@@ -158,6 +173,23 @@ function SuperAdminsPage() {
         <Aviso tono="ok">
           {aviso}
         </Aviso>
+      )}
+
+      {datos && !carga.error && (
+        <div className="grid grid-cols-3 gap-3">
+          <Contador
+            valor={datos.titulares.length}
+            rotulo={t("sa_titulares", "Titulares")}
+          />
+          <Contador
+            valor={datos.vigentes.length}
+            rotulo={t("sa_vigentes_corto", "Vigentes")}
+          />
+          <Contador
+            valor={datos.historial.length}
+            rotulo={t("sa_historial", "Historial")}
+          />
+        </div>
       )}
 
       {datos && !puedeGestionar && (
