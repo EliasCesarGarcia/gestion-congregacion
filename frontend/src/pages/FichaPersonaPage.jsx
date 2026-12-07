@@ -32,6 +32,7 @@ import { Loader2, Pencil, Phone } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Tarjeta from "../components/ui/Tarjeta";
 import Boton from "../components/ui/Boton";
+import GrupoBotones from "../components/ui/GrupoBotones";
 import Etiqueta from "../components/ui/Etiqueta";
 import TituloSeccion from "../components/ui/TituloSeccion";
 import HistorialPersona from "../components/personas/HistorialPersona";
@@ -225,7 +226,7 @@ function FichaPersonaPage() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 sm:shrink-0">
+        <GrupoBotones className="sm:shrink-0">
           <Boton
             variante="suave"
             icono={Pencil}
@@ -241,7 +242,7 @@ function FichaPersonaPage() {
               setRecarga((r) => r + 1);
             }}
           />
-        </div>
+        </GrupoBotones>
       </Tarjeta>
 
       {/* 2. Contacto */}

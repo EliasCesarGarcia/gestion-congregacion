@@ -30,6 +30,7 @@ import axios from "axios";
 import { Loader2 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Boton from "../components/ui/Boton";
+import GrupoBotones from "../components/ui/GrupoBotones";
 import Confirmacion from "../components/ui/Confirmacion";
 import FormularioPersona from "../components/personas/FormularioPersona";
 import { FORM_PERSONA_VACIO } from "../config/personasConfig";
@@ -311,14 +312,14 @@ function EditarPersonaPage() {
           }}
         />
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <GrupoBotones alinear="fin">
           <Boton variante="suave" onClick={() => navigate(`/personas/${id}${sufijoVolver}`)}>
             {t("ui_cancelar", "Cancelar")}
           </Boton>
           <Boton type="submit">
             {t("per_guardar_cambios", "Guardar cambios")}
           </Boton>
-        </div>
+        </GrupoBotones>
       </form>
 
       <Confirmacion

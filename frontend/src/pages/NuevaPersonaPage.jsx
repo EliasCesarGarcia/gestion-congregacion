@@ -27,6 +27,7 @@ import axios from "axios";
 import { Loader2 } from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Boton from "../components/ui/Boton";
+import GrupoBotones from "../components/ui/GrupoBotones";
 import BotonVolver from "../components/ui/BotonVolver";
 import Confirmacion from "../components/ui/Confirmacion";
 import FormularioPersona from "../components/personas/FormularioPersona";
@@ -327,7 +328,7 @@ function NuevaPersonaPage() {
           motivos={motivos}
         />
 
-        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <GrupoBotones alinear="fin">
           <Boton
             variante="suave"
             onClick={() =>
@@ -337,7 +338,7 @@ function NuevaPersonaPage() {
             {t("ui_cancelar", "Cancelar")}
           </Boton>
           <Boton type="submit">{t("per_dar_alta", "Dar de alta")}</Boton>
-        </div>
+        </GrupoBotones>
       </form>
 
       <Confirmacion

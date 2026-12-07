@@ -5,7 +5,8 @@
  * solo lectura. Se muestra dentro del acordeón de SuperAdminCard y pide los
  * datos recién al abrirse: GET /api/admin/superadmins/persona?persona_id=.
  *
- * Tres pestañas (teclado: flechas, Inicio y Fin):
+ * Tres pestañas del mismo tamaño y en una sola fila, también en el celular,
+ * con el mismo estilo que los demás botones (teclado: flechas, Inicio y Fin):
  *  1. Datos: personales (foto, ID, usuario...), contacto, situación y registro
  *     (fecha de alta y de baja en bloques fijos, tiempo en alta y notas). En PC
  *     va en dos columnas con las filas alineadas: Datos personales | Contacto
@@ -32,6 +33,7 @@ import TituloSeccion from "../ui/TituloSeccion";
 import PersonAvatar from "./PersonAvatar";
 import { ROLES } from "../../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../../lib/fechas";
+import { CLASE_BASE, COLOR_TINTE, ESTADO_ELEGIDO } from "../../lib/buttonStyles";
 
 const SIN_DATO = "—";
 
@@ -214,7 +216,7 @@ function SuperAdminPersonData({ personaId }) {
       <div
         role="tablist"
         aria-label={t("sa_tabs_aria", "Secciones de los datos de la persona")}
-        className="flex flex-wrap gap-2"
+        className="grid grid-flow-col auto-cols-fr gap-2"
         onKeyDown={alTeclear}
       >
         {PESTANAS.map((clave) => (
@@ -227,7 +229,7 @@ function SuperAdminPersonData({ personaId }) {
             aria-controls={`${idBase}-panel-${clave}`}
             tabIndex={pestana === clave ? 0 : -1}
             onClick={() => setPestana(clave)}
-            className="min-h-10 rounded-control border border-jw-borde-control bg-jw-card px-4 py-2 text-sm font-medium text-jw-text-main transition duration-200 ease-apple hover:border-jw-foco/70 hover:bg-jw-hover active:bg-jw-presionado aria-selected:border-jw-foco aria-selected:bg-jw-navy aria-selected:font-semibold aria-selected:text-jw-text-light aria-selected:ring-2 aria-selected:ring-jw-foco/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jw-foco"
+            className={`${CLASE_BASE} ${COLOR_TINTE} ${ESTADO_ELEGIDO}`}
           >
             {etiquetas[clave]}
           </button>

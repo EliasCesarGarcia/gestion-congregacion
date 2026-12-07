@@ -25,6 +25,7 @@ import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { Loader2, ShieldPlus } from "lucide-react";
 import Boton from "../ui/Boton";
+import GrupoBotones from "../ui/GrupoBotones";
 import Confirmacion from "../ui/Confirmacion";
 import Etiqueta from "../ui/Etiqueta";
 import Tarjeta from "../ui/Tarjeta";
@@ -296,14 +297,14 @@ function AddSuperAdminPanel({ onListo, onCancelar }) {
           onChange={(ev) => setDetalles(ev.target.value)}
         />
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <GrupoBotones alinear="fin">
           <Boton variante="suave" onClick={onCancelar}>
             {t("ui_cancelar", "Cancelar")}
           </Boton>
           <Boton type="submit" icono={ShieldPlus}>
             {t("sa_otorgar", "Otorgar permiso")}
           </Boton>
-        </div>
+        </GrupoBotones>
       </form>
 
       <Confirmacion

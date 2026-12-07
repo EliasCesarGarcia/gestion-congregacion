@@ -13,7 +13,9 @@
  * tarjeta lleva su etiqueta, para no depender solo del color). A la izquierda
  * van la foto, el nombre, el ID y la congregación; a la derecha, tres mosaicos
  * con "Desde", "Hasta" y el tiempo total (en el celular pasan debajo). Abajo,
- * las acciones (copiar el ID, ver la ficha de Personas y quitar el permiso).
+ * las acciones (copiar el ID, ver la ficha de Personas y quitar el permiso),
+ * todas del mismo tamaño y en una sola fila, también en el celular
+ * (GrupoBotones).
  *
  * "Ver datos de la persona" es un acordeón con fondo propio (un tinte del
  * color del tema) y una barra de color al inicio, para que se note que es la
@@ -33,6 +35,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, Copy, ExternalLink, UserMinus } from "lucide-react";
 import Boton from "../ui/Boton";
+import GrupoBotones from "../ui/GrupoBotones";
 import Etiqueta from "../ui/Etiqueta";
 import LineaRotulada from "../ui/LineaRotulada";
 import Tarjeta from "../ui/Tarjeta";
@@ -223,7 +226,7 @@ function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
         )}
 
       {/* Acciones */}
-      <div className="flex flex-wrap gap-2">
+      <GrupoBotones className="sm:max-w-xl">
         <Boton
           variante="suave"
           icono={copiado ? Check : Copy}
@@ -253,7 +256,7 @@ function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
             {t("sa_quitar", "Quitar permiso")}
           </Boton>
         )}
-      </div>
+      </GrupoBotones>
 
       {/* Acordeón con fondo propio: se nota que es lo que se despliega */}
       <div className="overflow-hidden rounded-control border border-jw-borde-control border-s-4 border-s-jw-foco bg-[color-mix(in_srgb,var(--color-jw-card)_90%,var(--color-jw-accent))]">

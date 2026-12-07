@@ -10,6 +10,8 @@
  * - El foco arranca en "Cancelar" (la opción segura), no se escapa del
  *   diálogo con Tab y vuelve al botón de origen al cerrar.
  * - `error` muestra el mensaje del backend dentro del diálogo, sin cerrarlo.
+ * - Los botones (Cancelar y Aceptar) van en un GrupoBotones: mismo tamaño y en una
+ *   sola fila, también en el celular.
  * - `ancho` es la clase de ancho máximo del cuadro (por defecto "max-w-sm"); para
  *   formularios largos se pasa, por ejemplo, "max-w-2xl".
  *
@@ -30,6 +32,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import Boton from "./Boton";
+import GrupoBotones from "./GrupoBotones";
 
 const ENFOCABLES =
   "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
@@ -137,7 +140,7 @@ function Confirmacion({
             {error}
           </p>
         )}
-        <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <GrupoBotones alinear="fin" className="mt-6">
           <Boton
             variante="suave"
             onClick={onCancelar}
@@ -155,7 +158,7 @@ function Confirmacion({
               ? t("ui_procesando", "Procesando…")
               : textoAceptar || t("ui_aceptar", "Aceptar")}
           </Boton>
-        </div>
+        </GrupoBotones>
       </div>
     </div>,
     document.body,
