@@ -7,8 +7,10 @@
  *    pueden quitar desde acá.
  *  - Vigentes: permisos otorgados desde el sitio, con "Desde" / "Hasta" y el
  *    tiempo total.
- *  - Historial: permisos que ya terminaron, con quién los otorgó y quién los
- *    quitó.
+ * El HISTORIAL (permisos que ya terminaron) está en su propia pantalla,
+ * /admin/superadmins/historial (SuperAdminsHistoryPage), para que no se
+ * confunda con un superadmin más: se llega desde el botón "Ver historial" de
+ * arriba o tocando el contador "Historial".
  * Cada tarjeta abre la ficha completa de la persona (datos, congregación y
  * altas y bajas con motivos).
  *
@@ -18,28 +20,39 @@
  * Backend: GET /api/admin/superadmins -> { titulares, vigentes, historial,
  * puede_gestionar }; POST /api/admin/superadmins/agregar y /quitar.
  *
- * Arriba lleva tres contadores (titulares, vigentes e historial).
+ * Arriba lleva tres contadores (titulares, vigentes e historial; el de
+ * historial es un enlace).
  *
  * Migas y botón "Volver a Administración del sitio": los dibuja MigasAdmin
- * (colocado en App.jsx); acá no se repiten.
+ * (colocado en App.jsx), arriba y a la izquierda; acá no se repiten.
  *
- * Reglas del proyecto: texto a la izquierda (solo el encabezado y los títulos
- * de sección van centrados); textos con t("clave", "Español"); colores jw-*;
- * tamaños en rem; propiedades lógicas; avisos con Aviso (fondo sólido).
+ * Reglas del proyecto: texto a la izquierda (solo el encabezado va centrado);
+ * títulos de sección con TituloSeccion (grande, barra de color y contador);
+ * botones en GrupoBotones (en el celular, un texto corto en una sola línea);
+ * textos con t("clave", "Español"); colores jw-*; tamaños en rem; propiedades
+ * lógicas; avisos con Aviso (fondo sólido); 1,5 rem entre secciones.
  *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla; el backend decide.
  */
 
 import { useContext, useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
-import { Loader2, ShieldCheck, ShieldPlus } from "lucide-react";
+import {
+  ChevronRight,
+  History,
+  Loader2,
+  ShieldCheck,
+  ShieldPlus,
+  UserCheck,
+} from "lucide-react";
 import { AppContext } from "../context/AppContext";
 import Aviso from "../components/ui/Aviso";
 import Boton from "../components/ui/Boton";
 import Confirmacion from "../components/ui/Confirmacion";
 import EncabezadoPagina from "../components/ui/EncabezadoPagina";
+import GrupoBotones from "../components/ui/GrupoBotones";
 import Tarjeta from "../components/ui/Tarjeta";
 import TituloSeccion from "../components/ui/TituloSeccion";
 import { CampoArea } from "../components/ui/Campo";
@@ -48,6 +61,7 @@ import SuperAdminCard from "../components/superadmins/SuperAdminCard";
 import { textoError } from "../lib/gruposApi";
 
 const MAX_DETALLES = 600;
+const RUTA_HISTORIAL = "/admin/superadmins/historial";
 const QUITAR_CERRADO = {
   fila: null,
   detalles: "",
@@ -56,20 +70,46 @@ const QUITAR_CERRADO = {
   enviando: false,
 };
 
-// Contador de la parte de arriba: número grande y rótulo.
-function Contador({ valor, rotulo }) {
-  return (
-    <div className="rounded-tarjeta border border-jw-borde-suave bg-jw-card p-4 text-start shadow-tarjeta">
+// Contador de la parte de arriba: ícono, número grande y rótulo. Con `to` es
+// un enlace (lleva una flecha al final).
+function Contador({ valor, rotulo, icono: Icono, to }) {
+  const clase =
+    "flex h-full flex-col gap-1 rounded-tarjeta border border-jw-borde-suave bg-jw-card p-4 text-start shadow-tarjeta";
+  const contenido = (
+    <>
+      <span className="flex items-center justify-between text-jw-foco">
+        {Icono && <Icono className="h-5 w-5" aria-hidden="true" />}
+        {to && (
+          <ChevronRight
+            className="h-4 w-4 rtl:rotate-180"
+            aria-hidden="true"
+          />
+        )}
+      </span>
       <span className="block text-2xl font-semibold tabular-nums text-jw-text-main">
         {valor}
       </span>
-      <span className="mt-1 block text-xs text-jw-texto-suave">{rotulo}</span>
-    </div>
+      <span className="block text-xs font-medium text-jw-texto-suave">
+        {rotulo}
+      </span>
+    </>
   );
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className={`${clase} transition duration-200 ease-apple hover:border-jw-foco/70 hover:bg-jw-hover hover:shadow-flotante active:scale-[0.99] active:bg-jw-presionado focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jw-foco`}
+      >
+        {contenido}
+      </Link>
+    );
+  }
+  return <div className={clase}>{contenido}</div>;
 }
 
 function SuperAdminsPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { permisos } = useContext(AppContext);
   const autorizado = permisos.cargado && permisos.es_superadmin;
 
@@ -152,7 +192,7 @@ function SuperAdminsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-4 px-4 py-4 text-start sm:px-6">
+    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-4 text-start sm:px-6">
       <EncabezadoPagina
         icono={ShieldCheck}
         titulo={t("nav_admin_superadmins", "Superadministradores")}
@@ -161,33 +201,47 @@ function SuperAdminsPage() {
           "Personas con acceso total al sitio, en todas las congregaciones.",
         )}
         acciones={
-          puedeGestionar && !agregando ? (
-            <Boton icono={ShieldPlus} onClick={() => setAgregando(true)}>
-              {t("sa_agregar", "Agregar superadministrador")}
+          <GrupoBotones>
+            {puedeGestionar && !agregando && (
+              <Boton
+                icono={ShieldPlus}
+                corto={t("sa_agregar_corto", "Agregar")}
+                onClick={() => setAgregando(true)}
+              >
+                {t("sa_agregar", "Agregar superadministrador")}
+              </Boton>
+            )}
+            <Boton
+              variante="suave"
+              icono={History}
+              corto={t("sa_historial", "Historial")}
+              onClick={() => navigate(RUTA_HISTORIAL)}
+            >
+              {t("sa_ver_historial", "Ver historial")}
             </Boton>
-          ) : null
+          </GrupoBotones>
         }
       />
 
-      {aviso && (
-        <Aviso tono="ok">
-          {aviso}
-        </Aviso>
-      )}
+      {aviso && <Aviso tono="ok">{aviso}</Aviso>}
 
       {datos && !carga.error && (
         <div className="grid grid-cols-3 gap-3">
           <Contador
             valor={datos.titulares.length}
             rotulo={t("sa_titulares", "Titulares")}
+            icono={ShieldCheck}
           />
           <Contador
             valor={datos.vigentes.length}
             rotulo={t("sa_vigentes_corto", "Vigentes")}
+            icono={UserCheck}
           />
           <Contador
             valor={datos.historial.length}
             rotulo={t("sa_historial", "Historial")}
+            icono={History}
+            to={RUTA_HISTORIAL}
           />
         </div>
       )}
@@ -221,11 +275,15 @@ function SuperAdminsPage() {
         <>
           {/* Titulares */}
           <section className="space-y-3" aria-labelledby="sa-t-titulares">
-            <Tarjeta className="py-3">
-              <TituloSeccion id="sa-t-titulares">
+            <Tarjeta className="space-y-2 py-3">
+              <TituloSeccion
+                id="sa-t-titulares"
+                alinear="inicio"
+                contador={datos.titulares.length}
+              >
                 {t("sa_titulares", "Titulares")}
               </TituloSeccion>
-              <p className="mt-2 text-sm text-jw-texto-suave">
+              <p className="text-sm text-jw-texto-suave">
                 {t(
                   "sa_titulares_ayuda",
                   "Siempre tienen el permiso y son los únicos que agregan o quitan a otros. Se definen en el servidor.",
@@ -249,7 +307,11 @@ function SuperAdminsPage() {
           {/* Vigentes */}
           <section className="space-y-3" aria-labelledby="sa-t-vigentes">
             <Tarjeta className="py-3">
-              <TituloSeccion id="sa-t-vigentes">
+              <TituloSeccion
+                id="sa-t-vigentes"
+                alinear="inicio"
+                contador={datos.vigentes.length}
+              >
                 {t("sa_vigentes", "Superadministradores vigentes")}
               </TituloSeccion>
             </Tarjeta>
@@ -271,26 +333,6 @@ function SuperAdminsPage() {
                   puedeQuitar={puedeGestionar}
                   onQuitar={pedirQuitar}
                 />
-              ))
-            )}
-          </section>
-
-          {/* Historial */}
-          <section className="space-y-3" aria-labelledby="sa-t-historial">
-            <Tarjeta className="py-3">
-              <TituloSeccion id="sa-t-historial">
-                {t("sa_historial", "Historial")}
-              </TituloSeccion>
-            </Tarjeta>
-            {datos.historial.length === 0 ? (
-              <Tarjeta>
-                <p className="text-sm text-jw-texto-suave">
-                  {t("per_sin_registros", "Sin registros.")}
-                </p>
-              </Tarjeta>
-            ) : (
-              datos.historial.map((f) => (
-                <SuperAdminCard key={`h-${f.id}`} fila={f} tipo="past" />
               ))
             )}
           </section>

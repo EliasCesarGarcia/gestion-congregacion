@@ -6,7 +6,10 @@
  * datos recién al abrirse: GET /api/admin/superadmins/persona?persona_id=.
  *
  * Tres pestañas del mismo tamaño y en una sola fila, también en el celular,
- * con el mismo estilo que los demás botones (teclado: flechas, Inicio y Fin):
+ * con el mismo estilo que los demás botones (teclado: flechas, Inicio y Fin).
+ * El texto de cada pestaña va en UNA SOLA LÍNEA: en el celular se usa un texto
+ * corto (Datos, Cong., Altas) y el nombre completo queda para los lectores de
+ * pantalla:
  *  1. Datos: personales (foto, ID, usuario...), contacto, situación y registro
  *     (fecha de alta y de baja en bloques fijos, tiempo en alta y notas). En PC
  *     va en dos columnas con las filas alineadas: Datos personales | Contacto
@@ -33,7 +36,12 @@ import TituloSeccion from "../ui/TituloSeccion";
 import PersonAvatar from "./PersonAvatar";
 import { ROLES } from "../../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../../lib/fechas";
-import { CLASE_BASE, COLOR_TINTE, ESTADO_ELEGIDO } from "../../lib/buttonStyles";
+import {
+  CLASE_BASE,
+  COLOR_TINTE,
+  ESTADO_ELEGIDO,
+  NO_PARTIR,
+} from "../../lib/buttonStyles";
 
 const SIN_DATO = "—";
 
@@ -193,6 +201,12 @@ function SuperAdminPersonData({ personaId }) {
     congregacion: t("nav_congregation", "Congregación"),
     estados: t("per_h_estado", "Altas y bajas"),
   };
+  // Textos cortos para el celular (una sola línea en tres pestañas iguales).
+  const etiquetasCortas = {
+    datos: t("sa_tab_datos_corto", "Datos"),
+    congregacion: t("sa_tab_cong_corto", "Cong."),
+    estados: t("sa_tab_estados_corto", "Altas"),
+  };
 
   // Teclado: flechas, Inicio y Fin cambian de pestaña y llevan el foco.
   const alTeclear = (e) => {
@@ -229,9 +243,12 @@ function SuperAdminPersonData({ personaId }) {
             aria-controls={`${idBase}-panel-${clave}`}
             tabIndex={pestana === clave ? 0 : -1}
             onClick={() => setPestana(clave)}
-            className={`${CLASE_BASE} ${COLOR_TINTE} ${ESTADO_ELEGIDO}`}
+            className={`${CLASE_BASE} ${NO_PARTIR} ${COLOR_TINTE} ${ESTADO_ELEGIDO} max-sm:px-1`}
           >
-            {etiquetas[clave]}
+            <span aria-hidden="true" className="sm:hidden">
+              {etiquetasCortas[clave]}
+            </span>
+            <span className="max-sm:sr-only">{etiquetas[clave]}</span>
           </button>
         ))}
       </div>

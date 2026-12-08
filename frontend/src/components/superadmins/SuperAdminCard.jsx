@@ -2,7 +2,7 @@
  * ARCHIVO: SuperAdminCard.jsx
  * UBICACIÓN: frontend/src/components/superadmins/SuperAdminCard.jsx
  * DESCRIPCIÓN: Tarjeta de un superadministrador en la pantalla
- * "Superadministradores". Tres tipos:
+ * "Superadministradores" y en su Historial. Tres tipos:
  *  - "holder" (titular): su permiso se define en el servidor (variable
  *    SUPERADMIN_PERSONA_IDS); no tiene fechas y no se puede quitar desde el sitio.
  *  - "current" (vigente): permiso otorgado desde el sitio, con su período abierto.
@@ -14,8 +14,9 @@
  * van la foto, el nombre, el ID y la congregación; a la derecha, tres mosaicos
  * con "Desde", "Hasta" y el tiempo total (en el celular pasan debajo). Abajo,
  * las acciones (copiar el ID, ver la ficha de Personas y quitar el permiso),
- * todas del mismo tamaño y en una sola fila, también en el celular
- * (GrupoBotones).
+ * todas del mismo tamaño y en UNA SOLA FILA con el texto en UNA SOLA LÍNEA,
+ * también en el celular (GrupoBotones; en el celular el ícono se oculta y
+ * "Quitar permiso" pasa a "Quitar", ver Boton.jsx).
  *
  * "Ver datos de la persona" es un acordeón con fondo propio (un tinte del
  * color del tema) y una barra de color al inicio, para que se note que es la
@@ -23,7 +24,9 @@
  * servidor recién al abrirlo.
  *
  * Props: fila (ver models.SuperAdminFila), tipo ("holder" | "current" |
- * "past"), puedeQuitar (boolean) y onQuitar(fila).
+ * "past"), puedeQuitar (boolean), onQuitar(fila) y origen (pantalla desde la
+ * que se abre la ficha: "superadmins" por defecto o "superadmins-historial";
+ * es el valor de ?volver=, ver lib/backOrigin.js).
  *
  * Reglas del proyecto: texto a la izquierda; "Desde" y "Hasta" siempre en el
  * mismo lugar; rótulos con dos puntos en negrita (LineaRotulada); textos con
@@ -70,7 +73,13 @@ function Fecha({ valor }) {
   );
 }
 
-function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
+function SuperAdminCard({
+  fila,
+  tipo,
+  puedeQuitar = false,
+  onQuitar,
+  origen = "superadmins",
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const idPanel = useId();
@@ -225,11 +234,12 @@ function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
           </div>
         )}
 
-      {/* Acciones */}
+      {/* Acciones: mismo tamaño, una fila y el texto en una sola línea */}
       <GrupoBotones className="sm:max-w-xl">
         <Boton
           variante="suave"
           icono={copiado ? Check : Copy}
+          compacto
           onClick={copiarId}
           aria-live="polite"
         >
@@ -240,9 +250,10 @@ function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
         <Boton
           variante="suave"
           icono={ExternalLink}
+          compacto
           onClick={() =>
-            // ?volver=superadmins: la ficha vuelve a esta pantalla (lib/backOrigin.js)
-            navigate(`/personas/${fila.persona_id}?volver=superadmins`)
+            // ?volver=<origen>: la ficha vuelve a esta pantalla (lib/backOrigin.js)
+            navigate(`/personas/${fila.persona_id}?volver=${origen}`)
           }
         >
           {t("sa_ver_ficha", "Ver ficha")}
@@ -251,6 +262,7 @@ function SuperAdminCard({ fila, tipo, puedeQuitar = false, onQuitar }) {
           <Boton
             variante="peligro"
             icono={UserMinus}
+            corto={t("sa_quitar_corto", "Quitar")}
             onClick={() => onQuitar(fila)}
           >
             {t("sa_quitar", "Quitar permiso")}

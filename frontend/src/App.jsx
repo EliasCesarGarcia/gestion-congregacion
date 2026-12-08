@@ -41,6 +41,7 @@ import CargosPage from "./pages/CargosPage"; // Cargos de la congregación (solo
 import MotivosCatalogoPage from "./pages/MotivosCatalogoPage"; // Panel de superadmin: motivos de personas y cargos
 import SitioAdminPage from "./pages/SitioAdminPage"; // Panel de superadmin: entrada a la administración del sitio
 import SuperAdminsPage from "./pages/SuperAdminsPage"; // Panel de superadmin: superadministradores
+import SuperAdminsHistoryPage from "./pages/SuperAdminsHistoryPage"; // Panel de superadmin: historial de superadministradores
 import MigasAdmin from "./components/MigasAdmin"; // Ruta de migas de administración y gestión de personas
 import ScrollArriba from "./components/ScrollArriba"; // Cada pantalla nueva empieza desde arriba
 
@@ -446,7 +447,7 @@ function App() {
             }
           />
 
-          {/* Panel de superadmin: superadministradores (titulares, vigentes e historial) */}
+          {/* Panel de superadmin: superadministradores (titulares y vigentes) */}
           <Route
             path="/admin/superadmins"
             element={
@@ -455,10 +456,27 @@ function App() {
                   <title>Superadministradores | Administración</title>
                   <meta
                     name="description"
-                    content="Personas con acceso total al sitio y su historial (solo superadmin)."
+                    content="Personas con acceso total al sitio (solo superadmin)."
                   />
                 </Helmet>
                 <SuperAdminsPage />
+              </RutaProtegida>
+            }
+          />
+
+          {/* Panel de superadmin: historial de superadministradores (permisos terminados) */}
+          <Route
+            path="/admin/superadmins/historial"
+            element={
+              <RutaProtegida>
+                <Helmet>
+                  <title>Historial de Superadministradores | Administración</title>
+                  <meta
+                    name="description"
+                    content="Permisos de superadministrador que ya terminaron (solo superadmin)."
+                  />
+                </Helmet>
+                <SuperAdminsHistoryPage />
               </RutaProtegida>
             }
           />

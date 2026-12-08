@@ -7,7 +7,8 @@
  *
  *  - Paneles del superadmin (solo él las ve):
  *      Configuración › Administración del sitio › <panel>
- *      (incluye Superadministradores, /admin/superadmins)
+ *      (incluye Superadministradores, /admin/superadmins, y su Historial,
+ *      /admin/superadmins/historial, que lleva una miga más)
  *  - Gestión de personas (superadmin y coordinador, secretario o servicio):
  *      Gestión de personas › Personas | Grupos | Encargados de departamentos
  *      | Nueva persona | Ficha | Editar
@@ -17,15 +18,17 @@
  * /admin/cargos dibuja sus propias migas dentro de la página (su contenido
  * tiene ancho propio). La pantalla de entrada /admin/sitio, también.
  *
- * ORIGEN: la ficha (y "Editar") pueden abrirse desde Personas, Grupos o
- * Superadministradores. El enlace trae ?volver=<origen> (ver lib/backOrigin.js)
- * y tanto el botón "Volver a ..." como las migas regresan a ese origen.
+ * ORIGEN: la ficha (y "Editar") pueden abrirse desde Personas, Grupos,
+ * Superadministradores o el Historial de superadministradores. El enlace trae
+ * ?volver=<origen> (ver lib/backOrigin.js) y tanto el botón "Volver a ..."
+ * como las migas regresan a ese origen.
  *
  * BOTÓN VOLVER: cada pantalla que está dentro de otra (un nivel más abajo)
  * lleva debajo de las migas un botón "Volver a ..." que va a la pantalla
- * anterior (BotonVolver). Se declara con `volver: { r, to }` en migasDe(). Las
- * pantallas que dibujan su propio botón (Nueva persona, Cargos) no lo declaran.
- * Las migas se mantienen siempre.
+ * anterior (BotonVolver), siempre ARRIBA y alineado a la izquierda (el
+ * contenedor lleva text-start: #root centra el texto). Se declara con
+ * `volver: { r, to }` en migasDe(). Las pantallas que dibujan su propio botón
+ * (Nueva persona, Cargos) no lo declaran. Las migas se mantienen siempre.
  *
  * Para sumar una pantalla: agregar una línea en migasDe(). Cada migas es
  * { r: [clave de traducción, texto en español], to?: ruta }; las que no
@@ -46,6 +49,11 @@ const SITIO = ["nav_config_sitio", "Administración del sitio"];
 const GRUPO = ["nav_group_personas", "Gestión de personas"];
 const PERSONAS = ["nav_personas", "Personas"];
 const CARGOS = ["nav_admin_cargos", "Cargos de la congregación"];
+const SUPERS = ["nav_admin_superadmins", "Superadministradores"];
+const SUPERS_HISTORIAL = [
+  "nav_admin_superadmins_historial",
+  "Historial de superadministradores",
+];
 
 // Migas de la pantalla de la que se llegó a una ficha (?volver=<origen>; ver
 // lib/backOrigin.js). Después van la ficha (y "Editar", si corresponde).
@@ -53,10 +61,13 @@ const MIGAS_ORIGEN = {
   superadmins: [
     { r: CONFIG },
     { r: SITIO, to: "/admin/sitio" },
-    {
-      r: ["nav_admin_superadmins", "Superadministradores"],
-      to: "/admin/superadmins",
-    },
+    { r: SUPERS, to: "/admin/superadmins" },
+  ],
+  "superadmins-historial": [
+    { r: CONFIG },
+    { r: SITIO, to: "/admin/sitio" },
+    { r: SUPERS, to: "/admin/superadmins" },
+    { r: SUPERS_HISTORIAL, to: "/admin/superadmins/historial" },
   ],
   grupos: [
     { r: GRUPO },
@@ -74,18 +85,34 @@ const PANELES_SUPER = {
   ],
   "/admin/motivos": ["nav_admin_motivos", "Motivos de puestos"],
   "/admin/modulos": ["nav_admin_modules", "Módulos del sistema"],
-  "/admin/superadmins": ["nav_admin_superadmins", "Superadministradores"],
+  "/admin/superadmins": SUPERS,
 };
 
 // Ancho propio de algunos paneles (por defecto, max-w-6xl), para que las migas
 // queden alineadas con su contenido.
 const ANCHOS_PANELES = {
   "/admin/superadmins": "max-w-4xl",
+  "/admin/superadmins/historial": "max-w-4xl",
 };
 
 // Devuelve { acceso: "super" | "encargado", items, ancho? } o null si la
 // pantalla no lleva migas acá.
 function migasDe(ruta, buscar) {
+  // Historial de superadministradores: un nivel más abajo que la lista.
+  if (ruta === "/admin/superadmins/historial") {
+    return {
+      acceso: "super",
+      ancho: ANCHOS_PANELES[ruta],
+      volver: { r: SUPERS, to: "/admin/superadmins" },
+      items: [
+        { r: CONFIG },
+        { r: SITIO, to: "/admin/sitio" },
+        { r: SUPERS, to: "/admin/superadmins" },
+        { r: SUPERS_HISTORIAL },
+      ],
+    };
+  }
+
   if (Object.hasOwn(PANELES_SUPER, ruta)) {
     return {
       acceso: "super",
@@ -196,18 +223,17 @@ function MigasAdmin() {
 
   return (
     <div
-      className={`mx-auto w-full ${migas.ancho || "max-w-6xl"} px-4 sm:px-6 pt-4`}
+      className={`mx-auto w-full ${migas.ancho || "max-w-6xl"} px-4 sm:px-6 pt-4 text-start`}
     >
       <Migas
         items={migas.items.map(({ r, to }) => ({ label: t(r[0], r[1]), to }))}
       />
       {migas.volver && (
-        <div className="mt-3">
-          <BotonVolver
-            to={migas.volver.to}
-            destino={t(migas.volver.r[0], migas.volver.r[1])}
-          />
-        </div>
+        <BotonVolver
+          className="mt-3"
+          to={migas.volver.to}
+          destino={t(migas.volver.r[0], migas.volver.r[1])}
+        />
       )}
     </div>
   );

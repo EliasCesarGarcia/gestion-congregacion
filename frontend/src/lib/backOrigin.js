@@ -16,6 +16,9 @@
  * BACK_ORIGINS y, si lleva migas propias, a MIGAS_ORIGEN en MigasAdmin.jsx.
  * (El `?volver=cargos` de "Nueva persona" es anterior y lo maneja esa pantalla.)
  *
+ * Orígenes: superadmins (lista de Superadministradores), superadmins-historial
+ * (pantalla del Historial de superadministradores) y grupos.
+ *
  * Funciones:
  *  - backOriginFrom(search): el origen { key, to, label: [clave, español] } o null.
  *  - backQuery(search): "?volver=<origen>" para arrastrarlo en el enlace
@@ -26,6 +29,13 @@ export const BACK_ORIGINS = {
   superadmins: {
     to: "/admin/superadmins",
     label: ["nav_admin_superadmins", "Superadministradores"],
+  },
+  "superadmins-historial": {
+    to: "/admin/superadmins/historial",
+    label: [
+      "nav_admin_superadmins_historial",
+      "Historial de superadministradores",
+    ],
   },
   grupos: {
     to: "/personas/grupos",
