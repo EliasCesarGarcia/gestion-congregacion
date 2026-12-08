@@ -11,15 +11,20 @@
  * las separaciones y fondos al pasar el puntero salen de ese mismo color, y
  * "Cerrar sesión" usa el token --color-jw-peligro.
  *
- * T4 (cargos): el grupo "Administración" desapareció. "Cargos de la congregación"
- * está en "Gestión de personas" (lo ven superadmin, coordinador, secretario y
+ * T4 (cargos): el grupo "Administración" desapareció. "Cargos" está en
+ * "Gestión de personas" (lo ven superadmin, coordinador, secretario y
  * servicio) y el resto de la administración, en Configuración > Administración
- * del sitio (solo superadmin).
+ * (solo superadmin).
  *
  * T4 (paso 1): para el superadmin, "Configuración" pasa a ser un grupo
  * desplegable con dos opciones: "Mis preferencias" (/configuracion) y
- * "Administración del sitio" (/admin/sitio). El resto de las personas sigue
- * viendo "Configuración" como acceso directo, sin submenú.
+ * "Administración" (/admin/sitio). El resto de las personas sigue viendo
+ * "Configuración" como acceso directo, sin submenú.
+ *
+ * ETIQUETAS CORTAS DEL MENÚ: las opciones del menú lateral usan textos breves
+ * con claves propias (nav_menu_*): Departamentos, Cargos y Administración. Los
+ * títulos de las páginas y las migas conservan el nombre completo
+ * (nav_admin_encargados, nav_admin_cargos, nav_config_sitio).
  */
 
 // --- IMPORTACIONES DE LIBRERÍAS ---
@@ -95,19 +100,18 @@ function Navbar() {
               },
               {
                 to: "/admin/encargados",
-                label: t("nav_admin_encargados", "Encargados de departamentos"),
+                label: t("nav_menu_encargados", "Departamentos"),
               },
               {
                 to: "/admin/cargos",
-                label: t("nav_admin_cargos", "Cargos de la congregación"),
+                label: t("nav_menu_cargos", "Cargos"),
               },
             ],
           },
         ]
       : []),
     // El resto de la administración (congregaciones, motivos, módulos) ya no
-    // tiene grupo propio: el superadmin entra por Configuración > Administración
-    // del sitio.
+    // tiene grupo propio: el superadmin entra por Configuración > Administración.
   ];
 
   // "Configuración": para el superadmin es un grupo con dos opciones; para el
@@ -124,7 +128,7 @@ function Navbar() {
           },
           {
             to: "/admin/sitio",
-            label: t("nav_config_sitio", "Administración del sitio"),
+            label: t("nav_menu_sitio", "Administración"),
           },
         ],
       }

@@ -15,7 +15,11 @@
  *     va en dos columnas con las filas alineadas: Datos personales | Contacto
  *     arriba y Situación | Registro abajo, a la misma altura.
  *  2. Congregación: la congregación a la que pertenece (la persona tiene que
- *     existir en una cargada en el sitio).
+ *     existir en una cargada en el sitio). Cada dato va en una fila
+ *     "Rótulo: dato" con sangría (FilaSangria): el rótulo en negrita ocupa su
+ *     columna y, si el dato se pasa de renglón, las líneas siguientes quedan
+ *     alineadas con el dato y no debajo del rótulo. Circuito, región y zona
+ *     horaria van juntos en un renglón.
  *  3. Altas y bajas: cada período con sus fechas, tiempo y motivos.
  *
  * Reglas del proyecto: todo el texto a la izquierda (los subtítulos de las
@@ -52,6 +56,21 @@ function Fila({ etiqueta, children }) {
     <div className="flex flex-col gap-0.5 py-2 text-start sm:grid sm:grid-cols-[8.5rem_1fr] sm:items-baseline sm:gap-3">
       <dt className="text-sm text-jw-texto-suave">{etiqueta}</dt>
       <dd className="min-w-0 break-words text-sm font-medium text-jw-text-main">
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+// Una fila "Rótulo: dato" con sangría: el rótulo (en negrita, con dos puntos)
+// ocupa su propia columna también en el celular y, si el dato se pasa de
+// renglón, las líneas siguientes quedan alineadas con el dato (no debajo del
+// rótulo). Así el rótulo se distingue bien del dato.
+function FilaSangria({ etiqueta, children }) {
+  return (
+    <div className="grid grid-cols-[7.5rem_1fr] gap-x-3 py-2.5 text-start sm:grid-cols-[8.5rem_1fr]">
+      <dt className="text-sm font-semibold text-jw-text-main">{etiqueta}:</dt>
+      <dd className="min-w-0 break-words text-sm text-jw-texto-suave">
         {children}
       </dd>
     </div>
@@ -401,8 +420,8 @@ function SuperAdminPersonData({ personaId }) {
       >
         <Seccion titulo={t("nav_congregation", "Congregación")}>
           {c ? (
-            <div className="space-y-2 py-2 text-sm text-jw-text-main">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="text-sm text-jw-text-main">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <p className="min-w-0 break-words text-base font-semibold">
                   {c.nombre}
                   {c.numero_congregacion ? ` · ${c.numero_congregacion}` : ""}
@@ -413,57 +432,53 @@ function SuperAdminPersonData({ personaId }) {
                     : t("cong_estado_deshab", "Deshabilitada")}
                 </Etiqueta>
               </div>
-              <p>
-                <LineaRotulada
-                  rotulo={t("cong_personas_lbl", "Personas en alta")}
+              <dl className="divide-y divide-jw-borde-suave border-t border-jw-borde-suave">
+                <FilaSangria
+                  etiqueta={t("cong_personas_lbl", "Personas en alta")}
                 >
                   {c.personas}
-                </LineaRotulada>
-              </p>
-              {c.direccion && (
-                <p className="break-words">
-                  <LineaRotulada rotulo={t("cong_f_direccion", "Dirección")}>
-                    {c.direccion}
-                  </LineaRotulada>
-                </p>
-              )}
-              {ubicacionCong.map((linea, i) => (
-                <p key={i} className="break-words">
-                  {linea}
-                </p>
-              ))}
-              {c.codigo_postal && (
-                <p>
-                  <LineaRotulada
-                    rotulo={t("cong_f_codigo_postal", "Código postal")}
+                </FilaSangria>
+                {(c.direccion || ubicacionCong.length > 0) && (
+                  <FilaSangria etiqueta={t("cong_f_direccion", "Dirección")}>
+                    {c.direccion && <div>{c.direccion}</div>}
+                    {ubicacionCong.map((linea, i) => (
+                      <div key={i}>{linea}</div>
+                    ))}
+                  </FilaSangria>
+                )}
+                {c.codigo_postal && (
+                  <FilaSangria
+                    etiqueta={t("cong_f_codigo_postal", "Código postal")}
                   >
                     {c.codigo_postal}
-                  </LineaRotulada>
+                  </FilaSangria>
+                )}
+              </dl>
+              {(c.circuito || c.region || c.zona_horaria) && (
+                <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-jw-borde-suave py-2.5">
+                  {c.circuito && (
+                    <span>
+                      <LineaRotulada rotulo={t("cong_f_circuito", "Circuito")}>
+                        {c.circuito}
+                      </LineaRotulada>
+                    </span>
+                  )}
+                  {c.region && (
+                    <span>
+                      <LineaRotulada rotulo={t("cong_f_region", "Región")}>
+                        {c.region}
+                      </LineaRotulada>
+                    </span>
+                  )}
+                  {c.zona_horaria && (
+                    <span>
+                      <LineaRotulada rotulo={t("cong_f_zona", "Zona horaria")}>
+                        {c.zona_horaria}
+                      </LineaRotulada>
+                    </span>
+                  )}
                 </p>
               )}
-              <p className="flex flex-wrap gap-x-4 gap-y-1">
-                {c.circuito && (
-                  <span>
-                    <LineaRotulada rotulo={t("cong_f_circuito", "Circuito")}>
-                      {c.circuito}
-                    </LineaRotulada>
-                  </span>
-                )}
-                {c.region && (
-                  <span>
-                    <LineaRotulada rotulo={t("cong_f_region", "Región")}>
-                      {c.region}
-                    </LineaRotulada>
-                  </span>
-                )}
-                {c.zona_horaria && (
-                  <span>
-                    <LineaRotulada rotulo={t("cong_f_zona", "Zona horaria")}>
-                      {c.zona_horaria}
-                    </LineaRotulada>
-                  </span>
-                )}
-              </p>
             </div>
           ) : (
             <Aviso tono="aviso" className="mt-2">

@@ -30,7 +30,8 @@
  * averigua el nombre de `value`), obligatorio, error, ayuda, disabled.
  *
  * Reglas: texto al inicio, textos con t("clave", "Español"), colores jw-*,
- * tamaños en rem, propiedades lógicas (ps-, pe-, start/end).
+ * tamaños en rem, propiedades lógicas (ps-, pe-, start/end), 0,75 rem entre la
+ * etiqueta y la caja (igual que Campo.jsx).
  */
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -250,7 +251,7 @@ function SelectorCongregacion({
     <div ref={contenedor}>
       <label
         htmlFor={id}
-        className="block text-xs font-medium text-jw-texto-suave mb-1"
+        className="block text-xs font-medium text-jw-texto-suave mb-3"
       >
         {label}
         {obligatorio && (

@@ -16,6 +16,11 @@
  *   horarios, borde visible (jw-borde-control, 3:1 contra la tarjeta), sombra
  *   interior fina y color-scheme claro (la lista desplegable del navegador no
  *   sale oscura). CampoClave suma el ojo para mostrar u ocultar la contraseña.
+ * - ESPACIADO: 0,75 rem (12 px) entre la etiqueta y la caja. Los 1,5 rem
+ *   (24 px) entre un campo y el encabezado o bloque siguiente y los 2 rem
+ *   (32 px) entre el último campo y los botones los pone el formulario que usa
+ *   los campos (gap-6 entre campos y pt-2 antes de los botones; ver
+ *   AddSuperAdminPanel como modelo).
  * - Etiqueta flotante (estilo Material / iOS): con la prop `flotante`, CampoTexto
  *   y CampoClave ponen la etiqueta DENTRO del campo; al enfocar o escribir sube
  *   y se achica, y el ejemplo (placeholder) aparece al enfocar. Por defecto está
@@ -80,7 +85,7 @@ function Envoltorio({
       {!flotante && (
         <label
           htmlFor={id}
-          className="block text-xs font-medium text-jw-texto-suave mb-1"
+          className="block text-xs font-medium text-jw-texto-suave mb-3"
         >
           {label}
           {obligatorio && (
