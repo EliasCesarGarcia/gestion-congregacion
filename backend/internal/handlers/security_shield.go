@@ -1,9 +1,19 @@
+/**
+ * ARCHIVO: security_shield.go
+ * UBICACIÓN: backend/internal/handlers/security_shield.go
+ * DESCRIPCIÓN: Escudo de entrada: lista negra, modo pánico, detección de
+ * botnets y límite de pedidos por IP.
+ *
+ * CAMBIO (2026-12-08): la IP ya no se lee a mano de los encabezados (un
+ * cliente podía inventarla y hacer bloquear a otra persona o disparar el modo
+ * pánico). Ahora sale de ClientIP (client_ip.go).
+ */
+
 package handlers
 
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"sync"
@@ -43,13 +53,8 @@ const (
 
 func ShieldMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 1. OBTENER IP REAL (Prioriza Cloudflare)
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if cfIP := r.Header.Get("CF-Connecting-IP"); cfIP != "" {
-			ip = cfIP
-		} else if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-			ip = forwarded
-		}
+		// 1. IP REAL (ver client_ip.go)
+		ip := ClientIP(r)
 
 		// 2. FILTRO DE BLACKLIST (Memoria Local + Redis)
 		if _, blocked := localBlacklist.Load(ip); blocked {

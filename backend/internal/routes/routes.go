@@ -3,6 +3,10 @@
  * UBICACIÓN: backend/internal/routes/routes.go
  * DESCRIPCIÓN: Registro centralizado de endpoints.
  * Conecta las URLs con sus respectivos Handlers.
+ *
+ * CAMBIOS (2026-12-08): las rutas que escriben llevan su método (POST) y ya no
+ * aceptan GET desde otro sitio; las protegidas exigen JSON cuando traen cuerpo
+ * (SoloJSONConCuerpo); Swagger solo con ENABLE_SWAGGER=true.
  */
 
 package routes
@@ -11,6 +15,7 @@ import (
 	"gestion-congregacion/backend/internal/handlers"
 	"gestion-congregacion/backend/internal/service"
 	"net/http"
+	"os"
 
 	_ "gestion-congregacion/backend/docs"
 	"gestion-congregacion/backend/internal/ws"
@@ -23,14 +28,18 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 
 	// protegida = sesión válida (AuthMiddleware) + actor leído de la base (ActorMiddleware)
 	protegida := func(h http.Handler) http.Handler {
-		return handlers.AuthMiddleware(handlers.ActorMiddleware(svc)(h))
+		return handlers.AuthMiddleware(handlers.SoloJSONConCuerpo(handlers.ActorMiddleware(svc)(h)))
 	}
 
 	// Superadmins (2026-12-05, T4 parte 2): EsSuperAdmin también lee core_superadmins.
 	handlers.ConfigurarSuperAdmins(svc)
 
 	// --- DOCUMENTACIÓN Y TIEMPO REAL ---
-	mux.Handle("/swagger/", httpSwagger.WrapHandler)
+	// Swagger solo si se pide (ENABLE_SWAGGER=true en el .env local). En producción queda apagado:
+	// mostrar todos los endpoints ayuda a quien ataca.
+	if os.Getenv("ENABLE_SWAGGER") == "true" {
+		mux.Handle("/swagger/", httpSwagger.WrapHandler)
+	}
 	mux.HandleFunc("/ws", ws.WsHandler)
 
 	// --- RUTAS PÚBLICAS ---
@@ -58,9 +67,9 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 
 	// --- RUTAS PROTEGIDAS (Middleware Aplicado) ---
 	// Perfil
-	mux.Handle("/api/update-profile", protegida(http.HandlerFunc(handlers.UpdateProfileDataHandler(svc))))
-	mux.Handle("/api/upload-foto", protegida(http.HandlerFunc(handlers.UploadFotoHandler(svc))))
-	mux.Handle("/api/suspender-cuenta", protegida(http.HandlerFunc(handlers.SuspenderCuentaHandler(svc))))
+	mux.Handle("POST /api/update-profile", protegida(http.HandlerFunc(handlers.UpdateProfileDataHandler(svc))))
+	mux.Handle("POST /api/upload-foto", protegida(http.HandlerFunc(handlers.UploadFotoHandler(svc))))
+	mux.Handle("POST /api/suspender-cuenta", protegida(http.HandlerFunc(handlers.SuspenderCuentaHandler(svc))))
 
 	// Personas de mi congregación (2026-10-24): coordinador, secretario, servicio o superadmin
 	mux.Handle("GET /api/personas", protegida(http.HandlerFunc(handlers.ListPersonasHandler(svc))))
@@ -159,11 +168,11 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 
 	// Administración de Seguridad (2026-10-21): solo superadmins.
 	// Orden: primero AuthMiddleware (valida sesión), después SuperAdminMiddleware.
-	mux.Handle("/api/broadcast-seguridad", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.BroadcastSeguridadUpdateHandler(svc)))))
-	mux.Handle("/api/save-seguridad-info", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.SaveSeguridadInfoHandler(svc)))))
+	mux.Handle("POST /api/broadcast-seguridad", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.BroadcastSeguridadUpdateHandler(svc)))))
+	mux.Handle("POST /api/save-seguridad-info", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.SaveSeguridadInfoHandler(svc)))))
 
 	// Utilitarios
 	// Subida de archivos (2026-12-05): ahora exige sesión. Antes era pública y sin sesión.
-	mux.Handle("/api/upload-backend", protegida(http.HandlerFunc(handlers.HandleFileUpload(svc))))
+	mux.Handle("POST /api/upload-backend", protegida(http.HandlerFunc(handlers.HandleFileUpload(svc))))
 	mux.HandleFunc("POST /api/refresh", handlers.RefreshTokenHandler(svc))
 }

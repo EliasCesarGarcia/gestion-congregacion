@@ -2,6 +2,10 @@
  * ARCHIVO: handlers.go
  * UBICACIÓN: internal/handlers/handlers.go
  * DESCRIPCIÓN: Controladores HTTP ultra-ligeros.
+ *
+ * CAMBIOS (2026-12-08): el login usa ClientIP (client_ip.go) y limita el tamaño
+ * del cuerpo; se quitaron los handlers del flujo viejo de recuperación de
+ * cuenta y de asignar/quitar módulo (ya no están en routes.go).
  */
 
 package handlers
@@ -12,7 +16,6 @@ import (
 	"gestion-congregacion/backend/internal/auth"
 	"gestion-congregacion/backend/internal/service"
 	"log"
-	"net"
 
 	"net/http"
 	"strconv"
@@ -38,23 +41,14 @@ func LoginFinalHandler(s *service.Service) http.HandlerFunc {
 			TurnstileToken string `json:"turnstile_token"`
 		}
 
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "JSON inválido", http.StatusBadRequest)
 			return
 		}
 
-		// Obtener la IP real del usuario (considerando Cloudflare)
-		ip := r.Header.Get("CF-Connecting-IP")
-		if ip == "" {
-			ip = r.Header.Get("X-Forwarded-For")
-		}
-		if ip == "" {
-			var err error
-			ip, _, err = net.SplitHostPort(r.RemoteAddr)
-			if err != nil {
-				ip = r.RemoteAddr
-			}
-		}
+		// IP real del cliente (no se lee a mano de los encabezados: ver client_ip.go)
+		ip := ClientIP(r)
 
 		// Llamamos al nuevo Authenticate con IP y Token
 		user, accessToken, refreshToken, err := s.Authenticate(req.Username, req.Password, req.TurnstileToken, ip)
@@ -101,47 +95,6 @@ func LoginFinalHandler(s *service.Service) http.HandlerFunc {
 		})
 
 		json.NewEncoder(w).Encode(map[string]interface{}{"user": user})
-	}
-}
-
-func IdentifyUserHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Username string }
-		json.NewDecoder(r.Body).Decode(&req)
-		if err := s.IdentifyUser(req.Username); err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-func RequestPinHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Email, Username, Congregacion string }
-		json.NewDecoder(r.Body).Decode(&req)
-		s.ProcessPinRequest(req.Email, req.Username, req.Congregacion)
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
-// VerifyPinHandler: Procesa la validación del PIN
-func VerifyPinHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			Pin string `json:"pin"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "Datos inválidos", 400)
-			return
-		}
-
-		if err := s.VerifyPin(req.Pin); err != nil {
-			w.WriteHeader(http.StatusUnauthorized)
-			json.NewEncoder(w).Encode(map[string]string{"error": "PIN inválido o expirado"})
-			return
-		}
-		w.WriteHeader(http.StatusOK)
 	}
 }
 
@@ -294,41 +247,6 @@ func SaveSeguridadInfoHandler(s *service.Service) http.HandlerFunc {
 		w.WriteHeader(http.StatusCreated)
 		json.NewEncoder(w).Encode(map[string]string{"status": "success"})
 	})
-}
-
-// RecoverByPersonaIDHandler: Recupera cuenta por ID o Teléfono
-func RecoverByPersonaIDHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var req struct {
-			PersonaID string `json:"persona_id"`
-			NumCong   string `json:"numero_congregacion"`
-			Telefono  string `json:"telefono"`
-			Metodo    string `json:"metodo"`
-		}
-		json.NewDecoder(r.Body).Decode(&req)
-
-		// Delegamos al servicio (Implementaremos la lógica en el siguiente paso)
-		email, err := s.RecoverAccount(req.PersonaID, req.NumCong, req.Telefono, req.Metodo)
-		if err != nil {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]string{"email": email})
-	}
-}
-
-// SendUsernameRealHandler: Envía datos de acceso por correo
-func SendUsernameRealHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Email string }
-		json.NewDecoder(r.Body).Decode(&req)
-
-		if err := s.SendAccessData(req.Email); err != nil {
-			http.Error(w, "Error al enviar correo", 500)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}
 }
 
 // HandleFileUpload: Firma actualizada para ser consistente con el resto de la arquitectura
@@ -559,77 +477,6 @@ func MeHandler() http.HandlerFunc {
 			"es_encargado_general": esEncargadoGeneral(a.RolApp),
 			"circuito":             a.Circuito,
 		})
-	}
-}
-
-// AsignarModuloHandler: solo coordinador, secretario, servicio o superadmin.
-func AsignarModuloHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		a := ActorFromContext(r)
-		if a == nil {
-			http.Error(w, "Sesión no válida", http.StatusUnauthorized)
-			return
-		}
-		esSuper := EsSuperAdmin(a.PersonaID)
-		if !esSuper && !esEncargadoGeneral(a.RolApp) {
-			log.Printf("⚠️ asignar-modulo RECHAZADO: persona '%s' con rol '%s'", a.PersonaID, a.RolApp)
-			http.Error(w, "No autorizado", http.StatusForbidden)
-			return
-		}
-
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		var req struct {
-			PersonaID   int    `json:"persona_id"`
-			ModuloID    string `json:"modulo_id"`
-			NivelAcceso int    `json:"nivel_acceso"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "JSON inválido", http.StatusBadRequest)
-			return
-		}
-
-		if err := s.AsignarModulo(a, esSuper, req.PersonaID, req.ModuloID, req.NivelAcceso); err != nil {
-			responderErrorModulos(w, err, "asignar-modulo", a.PersonaID)
-			return
-		}
-		log.Printf("🔑 módulo '%s' (nivel %d) asignado a persona %d por persona %s", req.ModuloID, req.NivelAcceso, req.PersonaID, a.PersonaID)
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-	}
-}
-
-// QuitarModuloHandler: solo coordinador, secretario, servicio o superadmin.
-func QuitarModuloHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		a := ActorFromContext(r)
-		if a == nil {
-			http.Error(w, "Sesión no válida", http.StatusUnauthorized)
-			return
-		}
-		esSuper := EsSuperAdmin(a.PersonaID)
-		if !esSuper && !esEncargadoGeneral(a.RolApp) {
-			log.Printf("⚠️ quitar-modulo RECHAZADO: persona '%s' con rol '%s'", a.PersonaID, a.RolApp)
-			http.Error(w, "No autorizado", http.StatusForbidden)
-			return
-		}
-
-		r.Body = http.MaxBytesReader(w, r.Body, 4096)
-		var req struct {
-			PersonaID int    `json:"persona_id"`
-			ModuloID  string `json:"modulo_id"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			http.Error(w, "JSON inválido", http.StatusBadRequest)
-			return
-		}
-
-		if err := s.QuitarModulo(a, esSuper, req.PersonaID, req.ModuloID); err != nil {
-			responderErrorModulos(w, err, "quitar-modulo", a.PersonaID)
-			return
-		}
-		log.Printf("🔑 módulo '%s' quitado a persona %d por persona %s", req.ModuloID, req.PersonaID, a.PersonaID)
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	}
 }
 
