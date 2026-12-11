@@ -7,6 +7,9 @@
  * CAMBIOS (2026-12-08): las rutas que escriben llevan su método (POST) y ya no
  * aceptan GET desde otro sitio; las protegidas exigen JSON cuando traen cuerpo
  * (SoloJSONConCuerpo); Swagger solo con ENABLE_SWAGGER=true.
+ *
+ * CAMBIOS (2026-12-09, S4a): el login es solo POST y usa LoginSeguroHandler
+ * (handlers/login.go).
  */
 
 package routes
@@ -44,7 +47,7 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 
 	// --- RUTAS PÚBLICAS ---
 	mux.HandleFunc("/api/publicaciones", handlers.GetPublicaciones(svc))
-	mux.HandleFunc("/api/login-final", handlers.LoginFinalHandler(svc))
+	mux.HandleFunc("POST /api/login-final", handlers.LoginSeguroHandler(svc))
 
 	// Recuperación de cuenta CERRADA (2026-10-21) hasta rehacer el login:
 	// estas rutas filtraban emails, mandaban correos sin límite y el PIN no
