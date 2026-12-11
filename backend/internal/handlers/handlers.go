@@ -6,6 +6,9 @@
  * CAMBIOS (2026-12-08): el login usa ClientIP (client_ip.go) y limita el tamaño
  * del cuerpo; se quitaron los handlers del flujo viejo de recuperación de
  * cuenta y de asignar/quitar módulo (ya no están en routes.go).
+ *
+ * CAMBIOS (2026-12-11, S4b): GetPublicaciones responde error si falla la base y
+ * admite ?limit= y ?offset=.
  */
 
 package handlers
@@ -26,10 +29,36 @@ import (
 	"github.com/microcosm-cc/bluemonday"
 )
 
+// GetPublicaciones: catálogo de publicaciones (público, solo lectura).
+// Admite ?limit= (por defecto y máximo 500) y ?offset=. Sigue respondiendo una lista.
 func GetPublicaciones(s *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		pubs, _ := s.GetCatalog()
-		json.NewEncoder(w).Encode(pubs)
+		pubs, err := s.GetCatalog()
+		if err != nil {
+			log.Printf("❌ publicaciones: %v", err)
+			http.Error(w, "No se pudo obtener el catálogo", http.StatusInternalServerError)
+			return
+		}
+
+		const maximo = 500
+		limite := maximo
+		if n, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && n > 0 && n < maximo {
+			limite = n
+		}
+		desde := 0
+		if n, err := strconv.Atoi(r.URL.Query().Get("offset")); err == nil && n > 0 {
+			desde = n
+		}
+		if desde > len(pubs) {
+			desde = len(pubs)
+		}
+		hasta := desde + limite
+		if hasta > len(pubs) {
+			hasta = len(pubs)
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(pubs[desde:hasta])
 	}
 }
 

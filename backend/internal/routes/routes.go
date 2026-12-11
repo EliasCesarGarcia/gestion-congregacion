@@ -8,6 +8,10 @@
  * aceptan GET desde otro sitio; las protegidas exigen JSON cuando traen cuerpo
  * (SoloJSONConCuerpo); Swagger solo con ENABLE_SWAGGER=true.
  *
+ * CAMBIOS (2026-12-11, S4b): /ws y GET /api/seguridad-info exigen sesión;
+ * /api/publicaciones es solo GET; se sacó /api/upload-backend (era un esqueleto
+ * que no guardaba nada).
+ *
  * CAMBIOS (2026-12-09, S4a): el login es solo POST y usa LoginSeguroHandler
  * (handlers/login.go).
  */
@@ -21,7 +25,6 @@ import (
 	"os"
 
 	_ "gestion-congregacion/backend/docs"
-	"gestion-congregacion/backend/internal/ws"
 
 	httpSwagger "github.com/swaggo/http-swagger"
 )
@@ -43,10 +46,11 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	if os.Getenv("ENABLE_SWAGGER") == "true" {
 		mux.Handle("/swagger/", httpSwagger.WrapHandler)
 	}
-	mux.HandleFunc("/ws", ws.WsHandler)
+	// Canal de avisos en tiempo real (S4b): exige sesión y un Origin permitido (ver handlers.WebSocketHandler).
+	mux.Handle("GET /ws", protegida(handlers.WebSocketHandler()))
 
 	// --- RUTAS PÚBLICAS ---
-	mux.HandleFunc("/api/publicaciones", handlers.GetPublicaciones(svc))
+	mux.HandleFunc("GET /api/publicaciones", handlers.GetPublicaciones(svc))
 	mux.HandleFunc("POST /api/login-final", handlers.LoginSeguroHandler(svc))
 
 	// Recuperación de cuenta CERRADA (2026-10-21) hasta rehacer el login:
@@ -61,7 +65,8 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.HandleFunc("/api/send-username-real", rutaCerrada)
 	mux.HandleFunc("/api/identify-user", rutaCerrada)
 
-	mux.HandleFunc("/api/seguridad-info", handlers.GetSeguridadInfoHandler(svc))
+	// Boletín de seguridad (S4b): ahora exige sesión (solo lo usa Mi Perfil).
+	mux.Handle("GET /api/seguridad-info", protegida(http.HandlerFunc(handlers.GetSeguridadInfoHandler(svc))))
 
 	// CAMBIO DE CONTRASEÑA (2026-10-20): exige sesión y la contraseña actual; la persona
 	// sale del token. El nombre de la ruta se mantiene porque el frontend la usa.
@@ -175,7 +180,6 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.Handle("POST /api/save-seguridad-info", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.SaveSeguridadInfoHandler(svc)))))
 
 	// Utilitarios
-	// Subida de archivos (2026-12-05): ahora exige sesión. Antes era pública y sin sesión.
-	mux.Handle("POST /api/upload-backend", protegida(http.HandlerFunc(handlers.HandleFileUpload(svc))))
+	// /api/upload-backend se sacó (S4b): era un esqueleto sin lógica. Las fotos de perfil irán por S6.
 	mux.HandleFunc("POST /api/refresh", handlers.RefreshTokenHandler(svc))
 }

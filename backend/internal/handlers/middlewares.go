@@ -12,6 +12,10 @@
  * ajena no puede cambiarlo. Un pedido SIN Origin (Thunder Client, curl) se deja
  * pasar: no viene de una página web, así que no es un ataque de este tipo.
  *
+ * S4b (2026-12-11): SecurityHeadersMiddleware agrega HSTS y, en /api/, Cache-Control:
+ * no-store. origenEnLista se separó de origenPermitido, y WebSocketHandler abre el
+ * canal de avisos en tiempo real solo con sesión y con un Origin de la lista.
+ *
  * SUPERADMINS (2026-12-05, T4 parte 2): EsSuperAdmin ahora también mira la
  * tabla core_superadmins (con caché). Los titulares siguen saliendo de
  * SUPERADMIN_PERSONA_IDS. Ver handlers/superadmins.go.
@@ -25,6 +29,7 @@ import (
 	"gestion-congregacion/backend/internal/auth"
 	"gestion-congregacion/backend/internal/models"
 	"gestion-congregacion/backend/internal/service"
+	"gestion-congregacion/backend/internal/ws"
 	"log"
 	"net/http"
 	"os"
@@ -40,6 +45,12 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		// HSTS: el navegador usa siempre https con este servidor (los navegadores lo ignoran en http local).
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		// Las respuestas de la API no se guardan en caché (cada handler puede fijar la suya).
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
 
 		// Si la URL empieza con /swagger, permitimos estilos e inline scripts.
 		if strings.HasPrefix(r.URL.Path, "/swagger/") {
@@ -86,6 +97,11 @@ func origenPermitido(r *http.Request) bool {
 	if origen == "" {
 		return true
 	}
+	return origenEnLista(origen)
+}
+
+// origenEnLista responde si el origen (ya normalizado) está en ALLOWED_ORIGINS.
+func origenEnLista(origen string) bool {
 	for _, permitido := range strings.Split(os.Getenv("ALLOWED_ORIGINS"), ",") {
 		if p := normalizarOrigen(permitido); p != "" && p == origen {
 			return true
@@ -208,5 +224,22 @@ func ActorMiddleware(s *service.Service) func(http.Handler) http.Handler {
 			ctx := context.WithValue(r.Context(), actorKey, a)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
+	}
+}
+
+// WebSocketHandler abre el canal de avisos en tiempo real. Va DENTRO de
+// `protegida` (sesión válida y actor en ALTA) y solo por GET. A diferencia de
+// los pedidos que escriben, acá se EXIGE el header Origin y que esté en
+// ALLOWED_ORIGINS: un navegador siempre lo manda en un WebSocket, y una página
+// ajena no puede cambiarlo. La persona sale de la sesión, nunca del cliente.
+func WebSocketHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		origen := normalizarOrigen(r.Header.Get("Origin"))
+		if origen == "" || !origenEnLista(origen) {
+			log.Printf("⚠️ WEBSOCKET RECHAZADO: persona '%s' desde origen '%s'", PersonaIDFromContext(r), r.Header.Get("Origin"))
+			http.Error(w, "Origen no permitido", http.StatusForbidden)
+			return
+		}
+		ws.Conectar(w, r, PersonaIDFromContext(r))
 	}
 }

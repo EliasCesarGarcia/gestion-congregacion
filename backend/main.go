@@ -4,6 +4,12 @@
  * DESCRIPCIÓN: Punto de entrada principal del servidor Backend.
  * Configura la base de datos, registra las rutas (públicas y protegidas),
  * inicializa WebSockets y la documentación interactiva Swagger.
+ *
+ * CAMBIOS (2026-12-11, S4b): JWT_SECRET de al menos 32 caracteres (si no, no
+ * arranca); el cliente de Redis se comparte con el escudo (ConfigurarEscudo);
+ * recuperación global de errores (RecoverMiddleware); el servidor limita el
+ * tamaño de los encabezados (MaxHeaderBytes) y el tiempo para leerlos
+ * (ReadHeaderTimeout).
  */
 
 package main
@@ -39,6 +45,10 @@ func main() {
 		if os.Getenv(env) == "" {
 			log.Fatalf("CRÍTICO: Variable de entorno %s no definida.", env)
 		}
+	}
+	// Con una clave corta, las firmas de las sesiones se pueden adivinar por fuerza bruta.
+	if len(os.Getenv("JWT_SECRET")) < 32 {
+		log.Fatal("CRÍTICO: JWT_SECRET debe tener al menos 32 caracteres.")
 	}
 
 	// 2. Conexión a DB con Pool de alto rendimiento
@@ -86,14 +96,14 @@ func main() {
 	mux := http.NewServeMux()
 
 	// --- INICIALIZACIÓN DE SEGURIDAD ---
-	// 1. Conex
-	// ión a Redis para el Escudo de Seguridad
+	// 1. Conexión a Redis para el Escudo de Seguridad
 	redisURL := os.Getenv("REDIS_URL")
 	opt, errRedis := redis.ParseURL(redisURL)
 	if errRedis != nil {
 		log.Fatalf("CRÍTICO: REDIS_URL no tiene un formato válido: %v", errRedis)
 	}
 	rdb := redis.NewClient(opt)
+	handlers.ConfigurarEscudo(rdb) // el escudo usa este mismo cliente
 
 	ctxPing, cancelPing := context.WithTimeout(context.Background(), 3*time.Second)
 	if errPing := rdb.Ping(ctxPing).Err(); errPing != nil {
@@ -122,6 +132,10 @@ func main() {
 	// Capa 3: Cabeceras de Seguridad
 	securityLayer := handlers.SecurityHeadersMiddleware(systemHealthLayer)
 
+	// Capa 3b: red de seguridad (S4b). Un error inesperado en un handler da 500
+	// genérico y el detalle queda solo en el log.
+	recoverLayer := handlers.RecoverMiddleware(securityLayer)
+
 	// CAPA 4: Configuración CORS Profesional
 	// NOTA: En producción, sustituye "*" por tu dominio real de Vercel
 	// En el .env, ALLOWED_ORIGINS debe ser "https://tu-app.vercel.app"
@@ -142,7 +156,7 @@ func main() {
 		AllowedHeaders:   []string{"Authorization", "Content-Type", "Accept", "X-Requested-With"},
 		AllowCredentials: true,
 		MaxAge:           86400,
-	}).Handler(securityLayer)
+	}).Handler(recoverLayer)
 
 	// Configuración del Servidor Físico (Blindaje de Timeouts)
 	puerto := os.Getenv("PORT")
@@ -151,11 +165,13 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Addr:         "0.0.0.0:" + puerto,
-		Handler:      finalHandler,
-		ReadTimeout:  10 * time.Second, // Protege contra ataques Slowloris
-		WriteTimeout: 20 * time.Second,
-		IdleTimeout:  120 * time.Second,
+		Addr:              "0.0.0.0:" + puerto,
+		Handler:           finalHandler,
+		ReadHeaderTimeout: 5 * time.Second,  // los encabezados tienen que llegar rápido
+		ReadTimeout:       10 * time.Second, // Protege contra ataques Slowloris
+		WriteTimeout:      20 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    16 << 10, // 16 KB (por defecto Go acepta 1 MB)
 	}
 
 	fmt.Printf("🚀 Servidor corriendo en el puerto: %s\n", puerto)
