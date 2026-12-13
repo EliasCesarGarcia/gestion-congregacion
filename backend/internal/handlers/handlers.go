@@ -16,7 +16,6 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
-	"gestion-congregacion/backend/internal/auth"
 	"gestion-congregacion/backend/internal/service"
 	"log"
 
@@ -25,7 +24,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/microcosm-cc/bluemonday"
 )
 
@@ -185,19 +183,6 @@ func UploadFotoHandler(s *service.Service) http.HandlerFunc {
 	}
 }
 
-// SuspenderCuentaHandler: solo la propia cuenta (la persona sale del token)
-func SuspenderCuentaHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		personaID := PersonaIDFromContext(r)
-		if err := s.SuspendUser(personaID); err != nil {
-			log.Printf("❌ suspender-cuenta (persona %s): %v", personaID, err)
-			http.Error(w, "No se pudo suspender la cuenta", http.StatusInternalServerError)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
 // BroadcastSeguridadUpdateHandler: Lanza la difusión masiva (solo superadmins)
 func BroadcastSeguridadUpdateHandler(s *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -287,64 +272,6 @@ func HandleFileUpload(s *service.Service) http.HandlerFunc {
 	}
 }
 
-func LogoutHandler(w http.ResponseWriter, r *http.Request) {
-	// Borramos la de acceso
-	http.SetCookie(w, &http.Cookie{
-		Name: "auth_token", Value: "", Path: "/", Expires: time.Unix(0, 0),
-		HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode,
-	})
-	// Borramos la de refresco
-	http.SetCookie(w, &http.Cookie{
-		Name: "refresh_token", Value: "", Path: "/", Expires: time.Unix(0, 0),
-		HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode,
-	})
-	w.WriteHeader(http.StatusOK)
-}
-
-func RefreshTokenHandler(s *service.Service) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		cookie, err := r.Cookie("refresh_token")
-		if err != nil {
-			http.Error(w, "No hay llave de refresco", http.StatusUnauthorized)
-			return
-		}
-
-		token, err := auth.ValidarJWT(cookie.Value)
-		if err != nil || !token.Valid {
-			http.Error(w, "Llave de refresco inválida", http.StatusUnauthorized)
-			return
-		}
-
-		claims, ok := token.Claims.(jwt.MapClaims)
-		if !ok || claims["typ"] != "refresh" {
-			http.Error(w, "Llave de refresco inválida", http.StatusUnauthorized)
-			return
-		}
-		userID, _ := claims["sub"].(string)
-		personaID, _ := claims["pid"].(string)
-		if personaID == "" {
-			http.Error(w, "Llave de refresco inválida", http.StatusUnauthorized)
-			return
-		}
-
-		// Generamos nueva llave corta
-		newAccess, err := auth.GenerarAccessToken(userID, personaID)
-		if err != nil {
-			http.Error(w, "No se pudo renovar la sesión", http.StatusInternalServerError)
-			return
-		}
-
-		http.SetCookie(w, &http.Cookie{
-			Name:     "auth_token",
-			Value:    newAccess,
-			Expires:  time.Now().Add(15 * time.Minute),
-			HttpOnly: true, Secure: true, SameSite: http.SameSiteNoneMode, Path: "/",
-		})
-
-		w.WriteHeader(http.StatusOK)
-	}
-}
-
 // ChangePasswordHandler: cambio de contraseña de la persona del token.
 // Exige la contraseña actual. Ignora cualquier usuario o persona que mande el cliente.
 func ChangePasswordHandler(s *service.Service) http.HandlerFunc {
@@ -364,9 +291,20 @@ func ChangePasswordHandler(s *service.Service) http.HandlerFunc {
 		err := s.ChangePassword(personaID, req.CurrentPassword, req.NewPassword)
 		switch {
 		case err == nil:
+			// Las demás sesiones quedan cerradas; este equipo recibe una nueva.
+			actual := sesionDeContexto(r)
+			if err := s.BorrarSesion(actual.sid); err != nil {
+				log.Printf("⚠️ cambio de contraseña: %v", err)
+			}
+			if nueva, err := s.AbrirSesion(actual.sub, personaID); err != nil {
+				log.Printf("⚠️ cambio de contraseña: sin sesión nueva: %v", err)
+				borrarCookiesSesion(w)
+			} else {
+				ponerCookiesSesion(w, nueva)
+			}
 			w.WriteHeader(http.StatusOK)
 		case errors.Is(err, service.ErrClaveActualIncorrecta):
-			http.Error(w, "Contraseña actual incorrecta", http.StatusUnauthorized)
+			http.Error(w, "Contraseña actual incorrecta", http.StatusForbidden)
 		case errors.Is(err, service.ErrClaveDebil):
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		case errors.Is(err, service.ErrDemasiadosIntentos):

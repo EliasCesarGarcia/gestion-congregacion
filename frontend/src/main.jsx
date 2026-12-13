@@ -38,6 +38,8 @@ axios.defaults.baseURL = isLocal
 // Permite que Axios incluya las cookies en cada petición automáticamente.
 // --- INTERCEPTOR PARA (REFRESCO AUTOMÁTICO) ---
 axios.defaults.withCredentials = true; 
+// Una sola renovación a la vez, aunque fallen varios pedidos juntos.
+let renovando = null;
 axios.interceptors.response.use(
   (response) => response, 
   async (error) => {
@@ -53,12 +55,17 @@ axios.interceptors.response.use(
     ) {
       originalRequest._retry = true;
       try {
-        await axios.post("/api/refresh");
+        renovando ??= axios.post("/api/refresh").finally(() => {
+          renovando = null;
+        });
+        await renovando;
         return axios(originalRequest);
       } catch (refreshError) {
-        console.error("Sesión expirada completamente.");
-        sessionStorage.removeItem("user_session");
-        window.location.href = "/login";
+        // Solo se sale si el servidor rechaza la sesión, no por una caída.
+        if ([401, 403].includes(refreshError.response?.status)) {
+          sessionStorage.removeItem("user_session");
+          window.location.href = "/login";
+        }
         return Promise.reject(refreshError);
       }
     }

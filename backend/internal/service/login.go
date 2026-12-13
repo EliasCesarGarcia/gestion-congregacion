@@ -42,7 +42,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"gestion-congregacion/backend/internal/auth"
 	"gestion-congregacion/backend/internal/models"
 
 	"github.com/redis/go-redis/v9"
@@ -213,16 +212,16 @@ func loginTurnstileOK(token, ip string) bool {
 
 // LoginSeguro valida usuario y clave y devuelve la persona y las dos llaves.
 // Cada intento dura al menos loginPisoDeTiempo.
-func (s *Service) LoginSeguro(usuarioCrudo, clave, captcha, ip string) (*models.Usuario, string, string, error) {
+func (s *Service) LoginSeguro(usuarioCrudo, clave, captcha, ip string) (*models.Usuario, Sesion, error) {
 	inicio := time.Now()
-	u, acceso, refresco, err := s.loginInterno(usuarioCrudo, clave, captcha, ip)
+	u, sesion, err := s.loginInterno(usuarioCrudo, clave, captcha, ip)
 	if resto := loginPisoDeTiempo - time.Since(inicio); resto > 0 {
 		time.Sleep(resto)
 	}
-	return u, acceso, refresco, err
+	return u, sesion, err
 }
 
-func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models.Usuario, string, string, error) {
+func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models.Usuario, Sesion, error) {
 	usuario, formatoOK := loginNormalizarUsuario(usuarioCrudo)
 	claveOK := len(clave) > 0 && len(clave) <= loginMaxBytesClave &&
 		utf8.ValidString(clave) && !strings.ContainsRune(clave, 0)
@@ -240,7 +239,7 @@ func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models
 		log.Printf("⚠️ login: Redis no responde (límite por minuto): %v", err)
 	} else if n > loginMaxPorMinutoIP {
 		log.Printf("⚠️ LOGIN LIMITADO: demasiados intentos por minuto desde %s", ip)
-		return nil, "", "", &ErrLoginEspera{Espera: time.Minute}
+		return nil, Sesion{}, &ErrLoginEspera{Espera: time.Minute}
 	}
 
 	// 2. Fallos acumulados de la IP y del usuario
@@ -262,16 +261,16 @@ func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models
 			espera = loginVentanaUsuario
 		}
 		log.Printf("⚠️ LOGIN BLOQUEADO: usuario %q desde %s", loginRecortar(usuarioCrudo, 40), ip)
-		return nil, "", "", &ErrLoginEspera{Espera: espera}
+		return nil, Sesion{}, &ErrLoginEspera{Espera: espera}
 	}
 
 	// 4. CAPTCHA (también si Redis no responde)
 	if redisFalla || fallosIP >= loginUmbralCaptcha || fallosUsuario >= loginUmbralCaptcha {
 		if captcha == "" {
-			return nil, "", "", ErrLoginCaptchaFalta
+			return nil, Sesion{}, ErrLoginCaptchaFalta
 		}
 		if !loginTurnstileOK(captcha, ip) {
-			return nil, "", "", ErrLoginCaptchaInvalido
+			return nil, Sesion{}, ErrLoginCaptchaInvalido
 		}
 	}
 
@@ -281,7 +280,7 @@ func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models
 		var errBD error
 		u, errBD = s.repo.GetUserForLoginSeguro(usuario)
 		if errBD != nil {
-			return nil, "", "", ErrLoginServicio
+			return nil, Sesion{}, ErrLoginServicio
 		}
 	}
 
@@ -298,23 +297,20 @@ func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models
 	if errCmp != nil || u == nil || !formatoOK || !claveOK {
 		s.loginRegistrarFallo(ip, claveRedisUsuario)
 		log.Printf("⚠️ LOGIN RECHAZADO: usuario %q desde %s", loginRecortar(usuarioCrudo, 40), ip)
-		return nil, "", "", ErrLoginCredenciales
+		return nil, Sesion{}, ErrLoginCredenciales
 	}
 
 	// 7. Entró: se limpia el contador del usuario y se emiten las llaves
 	s.loginLimpiar(claveRedisUsuario)
 	if u.PersonaID == 0 {
 		log.Printf("❌ login: el usuario %q no tiene persona asociada", loginRecortar(usuarioCrudo, 40))
-		return nil, "", "", ErrLoginServicio
+		return nil, Sesion{}, ErrLoginServicio
 	}
 	personaID := fmt.Sprintf("%d", u.PersonaID)
-	acceso, err := auth.GenerarAccessToken(u.ID, personaID)
+	sesion, err := s.AbrirSesion(u.ID, personaID)
 	if err != nil {
-		return nil, "", "", ErrLoginServicio
+		log.Printf("❌ login: no se pudo abrir la sesión: %v", err)
+		return nil, Sesion{}, ErrLoginServicio
 	}
-	refresco, err := auth.GenerarRefreshToken(u.ID, personaID)
-	if err != nil {
-		return nil, "", "", ErrLoginServicio
-	}
-	return u, acceso, refresco, nil
+	return u, sesion, nil
 }

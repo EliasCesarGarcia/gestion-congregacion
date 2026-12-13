@@ -69,6 +69,18 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 type ctxKey string
 
 const personaIDKey ctxKey = "persona_id"
+const sesionKey ctxKey = "sesion"
+
+// sesionToken: datos de sesión firmados dentro de la llave corta (S5).
+type sesionToken struct {
+	sid, sub string
+	ver      int
+}
+
+func sesionDeContexto(r *http.Request) sesionToken {
+	v, _ := r.Context().Value(sesionKey).(sesionToken)
+	return v
+}
 
 // PersonaIDFromContext devuelve el ID de persona firmado dentro del token.
 // Los handlers protegidos deben usar ESTE valor y nunca el que mande el cliente.
@@ -147,6 +159,10 @@ func AuthMiddleware(next http.Handler) http.Handler {
 
 		// 4. Guardar la persona para los handlers
 		ctx := context.WithValue(r.Context(), personaIDKey, personaID)
+		sid, _ := claims["sid"].(string)
+		sub, _ := claims["sub"].(string)
+		ver, _ := claims["ver"].(float64)
+		ctx = context.WithValue(ctx, sesionKey, sesionToken{sid: sid, sub: sub, ver: int(ver)})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -206,6 +222,19 @@ func ActorMiddleware(s *service.Service) func(http.Handler) http.Handler {
 				}
 				log.Printf("❌ actor (persona %s): %v", personaID, err)
 				http.Error(w, "Servicio no disponible", http.StatusServiceUnavailable)
+				return
+			}
+
+			// Sesión cerrada (S5): por versión (todas) o por sid (una).
+			ses := sesionDeContexto(r)
+			if ses.sid == "" || ses.ver != a.SesionVersion {
+				http.Error(w, "Sesión cerrada", http.StatusUnauthorized)
+				return
+			}
+			if activa, err := s.SesionActiva(ses.sid); err != nil {
+				log.Printf("⚠️ sesión: Redis no responde (%v). Se deja pasar.", err)
+			} else if !activa {
+				http.Error(w, "Sesión cerrada", http.StatusUnauthorized)
 				return
 			}
 

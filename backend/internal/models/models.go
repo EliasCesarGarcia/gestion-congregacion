@@ -53,6 +53,7 @@ type Actor struct {
 	Estado         string // ALTA / BAJA
 	CongActiva     bool   // core_congregaciones.activa
 	Circuito       string // core_congregaciones.circuito ('' si no tiene)
+	SesionVersion  int    // core_personas.sesion_version (S5)
 }
 
 // PersonaResumen: lo mínimo que se muestra al listar personas.

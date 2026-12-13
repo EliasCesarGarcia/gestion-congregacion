@@ -530,7 +530,7 @@ export function AppProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       // Le avisamos al backend que borre la cookie
-      await axios.post("/api/logout");
+      await axios.post("/api/refresh/logout");
     } catch {
       console.error("Error al cerrar sesión en servidor");
     } finally {
@@ -538,6 +538,14 @@ export function AppProvider({ children }) {
       sessionStorage.removeItem("user_session");
       window.location.href = "/login";
     }
+  }, []);
+
+  // Cierra la sesión en todos los dispositivos. Si falla, avisa a quien llama.
+  const logoutTodos = useCallback(async () => {
+    await axios.post("/api/logout-all");
+    setUser(null);
+    sessionStorage.removeItem("user_session");
+    window.location.href = "/login";
   }, []);
 
   const login = (newData) => {
@@ -568,6 +576,7 @@ export function AppProvider({ children }) {
         user: userConCircuito,
         login,
         logout,
+        logoutTodos,
         permisos: hayUsuario ? permisos : PERMISOS_VACIOS,
         modulos: hayUsuario ? modulos : MODULOS_VACIOS,
         recargarModulos,

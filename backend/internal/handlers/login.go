@@ -19,7 +19,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"gestion-congregacion/backend/internal/service"
 )
@@ -48,27 +47,6 @@ func responderErrorLogin(w http.ResponseWriter, err error) {
 	default:
 		escribirErrorLogin(w, http.StatusServiceUnavailable, "Servicio no disponible. Reintente en unos instantes.")
 	}
-}
-
-func ponerCookiesSesion(w http.ResponseWriter, acceso, refresco string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "auth_token",
-		Value:    acceso,
-		Expires:  time.Now().Add(15 * time.Minute),
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		Path:     "/",
-	})
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    refresco,
-		Expires:  time.Now().Add(7 * 24 * time.Hour),
-		HttpOnly: true,
-		Secure:   true,
-		SameSite: http.SameSiteNoneMode,
-		Path:     "/",
-	})
 }
 
 // LoginSeguroHandler: POST /api/login-final
@@ -103,7 +81,7 @@ func LoginSeguroHandler(s *service.Service) http.HandlerFunc {
 		// IP real del cliente (ver client_ip.go)
 		ip := ClientIP(r)
 
-		user, acceso, refresco, err := s.LoginSeguro(req.Username, req.Password, req.TurnstileToken, ip)
+		user, sesion, err := s.LoginSeguro(req.Username, req.Password, req.TurnstileToken, ip)
 		if err != nil {
 			responderErrorLogin(w, err)
 			return
@@ -116,7 +94,7 @@ func LoginSeguroHandler(s *service.Service) http.HandlerFunc {
 			return
 		}
 
-		ponerCookiesSesion(w, acceso, refresco)
+		ponerCookiesSesion(w, sesion)
 		json.NewEncoder(w).Encode(map[string]interface{}{"user": user})
 	}
 }

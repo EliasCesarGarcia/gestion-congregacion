@@ -77,7 +77,6 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	// Perfil
 	mux.Handle("POST /api/update-profile", protegida(http.HandlerFunc(handlers.UpdateProfileDataHandler(svc))))
 	mux.Handle("POST /api/upload-foto", protegida(http.HandlerFunc(handlers.UploadFotoHandler(svc))))
-	mux.Handle("POST /api/suspender-cuenta", protegida(http.HandlerFunc(handlers.SuspenderCuentaHandler(svc))))
 
 	// Personas de mi congregación (2026-10-24): coordinador, secretario, servicio o superadmin
 	mux.Handle("GET /api/personas", protegida(http.HandlerFunc(handlers.ListPersonasHandler(svc))))
@@ -172,7 +171,10 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.Handle("POST /api/admin/superadmins/agregar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.AgregarSuperAdminHandler(svc)))))
 	mux.Handle("POST /api/admin/superadmins/quitar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.QuitarSuperAdminHandler(svc)))))
 
-	mux.HandleFunc("/api/logout", handlers.LogoutHandler)
+	// Sesiones (S5)
+	mux.HandleFunc("POST /api/refresh", handlers.RefreshSesionHandler(svc))
+	mux.HandleFunc("POST /api/refresh/logout", handlers.LogoutSesionHandler(svc))
+	mux.Handle("POST /api/logout-all", protegida(handlers.LogoutTodasHandler(svc)))
 
 	// Administración de Seguridad (2026-10-21): solo superadmins.
 	// Orden: primero AuthMiddleware (valida sesión), después SuperAdminMiddleware.
@@ -181,5 +183,4 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 
 	// Utilitarios
 	// /api/upload-backend se sacó (S4b): era un esqueleto sin lógica. Las fotos de perfil irán por S6.
-	mux.HandleFunc("POST /api/refresh", handlers.RefreshTokenHandler(svc))
 }

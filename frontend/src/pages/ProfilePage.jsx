@@ -31,7 +31,7 @@ import {
   UserCircle,
   HelpCircle,
   FileText,
-  Trash2,
+  LogOut,
   ArrowRight,
   Lock,
   ShieldCheck,
@@ -58,6 +58,8 @@ import axios from "axios"; // Cliente para comunicación con el servidor
 import { supabase } from "../lib/supabase"; // Conexión con el almacenamiento de la nube
 import { useNavigate } from "react-router-dom"; // Navegador interno de la aplicación
 import Modal from "../components/Modal"; // Ventanas emergentes de aviso
+import Boton from "../components/ui/Boton";
+import TituloSeccion from "../components/ui/TituloSeccion";
 
 // ==========================================================
 // --- COMPONENTES AUXILIARES (PIEZAS PEQUEÑAS DE LA WEB) ---
@@ -151,7 +153,7 @@ function ProfilePage() {
   // --- BLOQUE 1: CONFIGURACIÓN E IDIOMAS ---
   const { t, i18n, ready } = useTranslation(); // Herramienta para traducir textos
 
-  const { user, login, logout } = useContext(AppContext); // 'user' ya es el objeto directo
+  const { user, login, logoutTodos } = useContext(AppContext); // 'user' ya es el objeto directo
 
   const navigate = useNavigate(); // Herramienta para moverse entre páginas
   const fileInputRef = useRef(null); // Referencia oculta para el selector de archivos
@@ -277,7 +279,7 @@ function ProfilePage() {
   // --- MANEJADORES DE ACCIONES ---
   const handleEditClick = (field) => {
     setEditingField(field);
-    setVerificationStep(field === "eliminar_cuenta" ? 1 : 2);
+    setVerificationStep(2);
     setPin("");
     setReqs({ length: false, upper: false, number: false, symbol: false });
     let initialVal = "";
@@ -482,7 +484,7 @@ function ProfilePage() {
         type: "error",
         title: t("error"),
         message:
-          err.response?.status === 401
+          err.response?.status === 403
             ? t("profile_error_pass")
             : t("profile_error_save"),
       });
@@ -562,24 +564,17 @@ function ProfilePage() {
     });
   };
 
-  const processDeleteAccountFinal = async () => {
-    setLoading(true);
+  const cerrarEnTodos = async () => {
+    setModal((m) => ({ ...m, show: false }));
     try {
-      await axios.post("/api/suspender-cuenta", {
-        persona_id: String(user.persona_id),
-        usuario_id: user.id || "",
-      });
-      logout();
-      navigate("/login");
+      await logoutTodos();
     } catch {
       setModal({
         show: true,
         type: "error",
         title: t("error"),
-        message: t("profile_error_deactivate"),
+        message: t("profile_sesiones_error", "No se pudieron cerrar las sesiones."),
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -769,38 +764,7 @@ function ProfilePage() {
             </div>
 
             <div className="px-8 sm:px-10 pb-10 text-center">
-              {verificationStep === 1 ? (
-                <div className="space-y-5">
-                  <div className="p-4 bg-red-50 rounded-2xl border border-red-100">
-                    <div className="mt-2 mb-1 text-start">
-                      <span className="text-[13px] font-black text-red-500 uppercase tracking-[0.2em] block mb-0 ms-0">
-                        {t("profile_verify_warning")}
-                      </span>
-                      <div className="relative inline-block">
-                        <p className="text-xs sm:text-[13px] leading-tight font-medium uppercase tracking-tighter text-red-700 pb-1">
-                          {t("profile_verify_deactivate_note")}
-                        </p>
-                        <Motion.div
-                          className="absolute bottom-0 inset-inline-start-0 h-[2.5px] bg-red-600 rounded-full"
-                          initial={{ width: "30%", left: "0%" }}
-                          animate={{ left: ["0%", "70%", "0%"] }}
-                          transition={{
-                            duration: 2,
-                            repeat: Infinity,
-                            ease: "easeInOut",
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setVerificationStep(2)}
-                    className="w-full bg-red-600 text-white py-3.5 rounded-xl font-bold uppercase text-xs sm:text-[13px] tracking-widest hover:bg-red-700 transition-all shadow-lg shadow-red-200"
-                  >
-                    {t("profile_verify_continue")}
-                  </button>
-                </div>
-              ) : verificationStep === 2 ? (
+              {verificationStep === 2 ? (
                 <div className="space-y-6">
                   <p className="text-sm sm:text-[15px] text-gray-400 font-medium leading-relaxed italic">
                     {t("profile_verify_send_note")}
@@ -1196,60 +1160,37 @@ function ProfilePage() {
           </AnimatePresence>
         </section>
 
-        {/* SECCIÓN 4: ZONA DE PELIGRO */}
-        <section className="bg-white rounded-xl shadow-sm border border-jw-border overflow-hidden">
-          <div className="p-5 bg-red-600 text-white border-b-4 border-red-800 text-start">
-            <h2 className="text-lg font-bold italic flex items-center gap-3">
-              <Trash2 className="w-9 h-9 text-slate-300" />{" "}
-              {t("profile_danger_title")}
-            </h2>
-          </div>
-          <div className="p-8 text-jw-navy text-start">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
-              <div>
-                <h3 className="text-sm font-black text-red-600 uppercase italic leading-tight">
-                  {t("profile_danger_label")}
-                </h3>
-                <p className="text-xs text-gray-400 font-light italic mt-1 leading-tight">
-                  {t("profile_danger_desc")}
-                </p>
-              </div>
-              <button
-                onClick={() => handleEditClick("eliminar_cuenta")}
-                className="w-full sm:w-auto bg-red-50 text-red-600 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest border border-red-200 transition-all duration-300 hover:scale-105 active:scale-95 hover:bg-red-600 hover:text-white shadow-sm italic"
-              >
-                {t("profile_danger_btn")}
-              </button>
-            </div>
-            {editingField === "eliminar_cuenta" && verificationStep === 4 && (
-              <div className="mt-8 p-6 bg-red-50 border border-red-200 rounded-3xl animate-in slide-in-from-bottom-4">
-                <div className="flex items-center gap-2 mb-4 text-red-600 font-bold text-[10px] uppercase italic">
-                  <ShieldCheck size={14} /> {t("profile_edit_verified")}
-                </div>
-                <p className="text-red-800 text-sm font-light italic mb-6 leading-relaxed">
-                  {t("profile_danger_final_confirm_msg")}
-                </p>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <button
-                    onClick={processDeleteAccountFinal}
-                    disabled={loading}
-                    className="flex-1 bg-red-600 text-white p-4 rounded-xl font-black text-[11px] uppercase shadow-xl transition-all duration-300 hover:scale-105 active:scale-95 hover:bg-red-700"
-                  >
-                    {t("profile_danger_final_confirm")}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setEditingField(null);
-                      setVerificationStep(0);
-                    }}
-                    className="p-4 text-gray-400 font-bold uppercase text-[10px] transition-all duration-300 hover:scale-105 active:scale-95 hover:text-jw-navy"
-                  >
-                    {t("profile_edit_btn_cancel")}
-                  </button>
-                </div>
-              </div>
+        {/* SECCIÓN 4: SESIONES */}
+        <section className="bg-jw-card text-jw-text-main rounded-xl shadow-sm border border-jw-border p-6 text-start">
+          <TituloSeccion alinear="inicio">
+            {t("profile_sesiones_titulo", "Sesiones")}
+          </TituloSeccion>
+          <p className="mt-3 text-sm">
+            {t(
+              "profile_sesiones_ayuda",
+              "Si usó un equipo que no es suyo o perdió un dispositivo, cierre la sesión en todos.",
             )}
-          </div>
+          </p>
+          <Boton
+            variante="peligro"
+            icono={LogOut}
+            className="mt-8"
+            corto={t("profile_sesiones_corto", "Cerrar en todos")}
+            onClick={() =>
+              setModal({
+                show: true,
+                type: "confirm",
+                title: t("profile_sesiones_confirma", "¿Cerrar todas las sesiones?"),
+                message: t(
+                  "profile_sesiones_confirma_msg",
+                  "Tendrá que volver a ingresar, también en este equipo.",
+                ),
+                onConfirm: cerrarEnTodos,
+              })
+            }
+          >
+            {t("profile_sesiones_boton", "Cerrar en todos los dispositivos")}
+          </Boton>
         </section>
 
         {/* SECCIÓN 5: PERFIL PÚBLICO (DATOS DE LA BASE DE DATOS) */}

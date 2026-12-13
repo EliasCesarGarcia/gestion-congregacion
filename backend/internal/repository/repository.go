@@ -161,7 +161,8 @@ func (r *Repository) GetActor(personaID string) (*models.Actor, error) {
 			COALESCE(core_personas.rol_app, 'publicador') as rol_app,
 			COALESCE(core_personas.estado, '') as estado,
 			COALESCE(core_congregaciones.activa, false) as cong_activa,
-			COALESCE(core_congregaciones.circuito::text, '') as circuito`).
+			COALESCE(core_congregaciones.circuito::text, '') as circuito,
+			core_personas.sesion_version as sesion_version`).
 		Joins("LEFT JOIN core_congregaciones ON core_congregaciones.id = core_personas.congregacion_id").
 		Where("core_personas.id = ?", id).
 		Limit(1).Scan(&a)
@@ -543,7 +544,7 @@ func (r *Repository) UpdatePassword(personaID string, hash string) error {
 		if err := tx.Table("core_usuarios").Where("persona_id = ?", personaID).Updates(map[string]interface{}{"password_hash": hash, "password_changed_at": time.Now()}).Error; err != nil {
 			return err
 		}
-		return tx.Table("core_personas").Where("id = ?", personaID).Updates(map[string]interface{}{"password_hash": hash, "password_changed_at": time.Now()}).Error
+		return tx.Table("core_personas").Where("id = ?", personaID).Updates(map[string]interface{}{"password_hash": hash, "password_changed_at": time.Now(), "sesion_version": gorm.Expr("sesion_version + 1")}).Error
 	})
 }
 

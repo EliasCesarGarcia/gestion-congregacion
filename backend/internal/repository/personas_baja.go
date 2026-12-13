@@ -234,7 +234,7 @@ func (r *Repository) DarDeBajaPersona(personaID int, fecha string, fechaHora *ti
 			UPDATE core_personas
 			SET estado = 'BAJA', fecha_baja = ?::date,
 			    situacion_1 = 'Publicador', situacion_2 = NULL, situacion_3 = NULL,
-			    grupo_id = NULL
+			    grupo_id = NULL, sesion_version = sesion_version + 1
 			WHERE id = ?::integer`, fecha, personaID).Error
 	})
 }

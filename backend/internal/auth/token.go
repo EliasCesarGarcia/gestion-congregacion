@@ -8,6 +8,8 @@
 package auth
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"time"
 
@@ -47,5 +49,21 @@ func ValidarJWT(tokenString string) (*jwt.Token, error) {
 	secret := []byte(os.Getenv("JWT_SECRET"))
 	return jwt.Parse(tokenString, func(token *jwt.Token) (interface{}, error) {
 		return secret, nil
-	}, jwt.WithValidMethods([]string{"HS256"}))
+	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
+}
+
+// NuevoID devuelve un identificador aleatorio (para sesiones y llaves).
+func NuevoID() (string, error) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// Llaves (S5): llevan la sesión (sid) y la versión de sesión de la persona (ver).
+// La larga suma jti (cambia en cada uso) y abs (fin máximo de la sesión).
+func FirmarSesion(claims jwt.MapClaims) (string, error) {
+	claims["iat"] = time.Now().Unix()
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(os.Getenv("JWT_SECRET")))
 }
