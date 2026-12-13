@@ -173,6 +173,23 @@ export function AppProvider({ children }) {
   const [circuito, setCircuito] = useState(null);
   const hayUsuario = !!user;
 
+  // Si la sesión se cerró desde otro dispositivo, este se entera al volver a la
+  // pestaña o, a lo sumo, en 1 minuto. Ante un 401, main.jsx lleva al login.
+  useEffect(() => {
+    if (!hayUsuario) return;
+    const comprobar = () => {
+      if (document.visibilityState === "visible") {
+        axios.get("/api/me").catch(() => {});
+      }
+    };
+    const reloj = setInterval(comprobar, 60_000);
+    document.addEventListener("visibilitychange", comprobar);
+    return () => {
+      clearInterval(reloj);
+      document.removeEventListener("visibilitychange", comprobar);
+    };
+  }, [hayUsuario]);
+
   // Cada vez que hay sesión (login o recarga con F5) se pregunta al servidor.
   useEffect(() => {
     if (!hayUsuario) return;
