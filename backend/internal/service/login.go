@@ -20,8 +20,8 @@
  *     dice si el usuario existe.
  *  8. Un error de la base no cuenta como clave incorrecta ni suma fallos.
  *
- * Pendiente (con la activación por código): bloqueo duro con desbloqueo por
- * un anciano, y subir el costo de bcrypt (hoy 10, igual que las claves).
+ * Bloqueo manual y automático: ver access_lock.go.
+ * Pendiente: subir el costo de bcrypt (hoy 10, igual que las claves).
  */
 
 package service
@@ -65,6 +65,8 @@ var (
 	ErrLoginCaptchaFalta = errors.New("falta resolver el captcha")
 	// ErrLoginCaptchaInvalido: el CAPTCHA no sirvió o venció (403).
 	ErrLoginCaptchaInvalido = errors.New("captcha no válido o vencido")
+	// ErrLoginBloqueado: un encargado bloqueó el acceso (403).
+	ErrLoginBloqueado = errors.New("acceso bloqueado")
 	// ErrLoginServicio: la base u otro servicio no respondió (503).
 	ErrLoginServicio = errors.New("servicio de acceso no disponible")
 )
@@ -296,16 +298,37 @@ func (s *Service) loginInterno(usuarioCrudo, clave, captcha, ip string) (*models
 	errCmp := bcrypt.CompareHashAndPassword(hash, []byte(comparar))
 	if errCmp != nil || u == nil || !formatoOK || !claveOK {
 		s.loginRegistrarFallo(ip, claveRedisUsuario)
+		if u != nil && claveOK {
+			s.registrarFalloDeCuenta(u.PersonaID)
+		}
 		log.Printf("⚠️ LOGIN RECHAZADO: usuario %q desde %s", loginRecortar(usuarioCrudo, 40), ip)
 		return nil, Sesion{}, ErrLoginCredenciales
 	}
 
-	// 7. Entró: se limpia el contador del usuario y se emiten las llaves
-	s.loginLimpiar(claveRedisUsuario)
+	// 7. Clave correcta: antes de dar las llaves, ver si el acceso está bloqueado
 	if u.PersonaID == 0 {
 		log.Printf("❌ login: el usuario %q no tiene persona asociada", loginRecortar(usuarioCrudo, 40))
 		return nil, Sesion{}, ErrLoginServicio
 	}
+	manual, automatico, err := s.accesoRestringido(u.PersonaID)
+	if err != nil {
+		log.Printf("❌ login: no se pudo revisar el bloqueo: %v", err)
+		return nil, Sesion{}, ErrLoginServicio
+	}
+	if manual {
+		log.Printf("⚠️ LOGIN RECHAZADO: acceso bloqueado (persona %d)", u.PersonaID)
+		return nil, Sesion{}, ErrLoginBloqueado
+	}
+	if automatico {
+		s.loginRegistrarFallo(ip, claveRedisUsuario)
+		return nil, Sesion{}, ErrLoginCredenciales
+	}
+
+	// 8. Entró: se limpia el contador del usuario y se emiten las llaves
+	s.loginLimpiar(claveRedisUsuario)
+	ctxG, cancelG := s.ctxRedis()
+	defer cancelG()
+	s.rdb.Del(ctxG, claveGracia(u.PersonaID))
 	personaID := fmt.Sprintf("%d", u.PersonaID)
 	sesion, err := s.AbrirSesion(u.ID, personaID)
 	if err != nil {

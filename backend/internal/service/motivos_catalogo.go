@@ -6,7 +6,7 @@
  * REGLAS (las hace cumplir el backend):
  *  - Un motivo existe una sola vez y sirve para uno o más USOS con código
  *    "modulo.operacion": personas.alta, personas.baja, personas.grupo,
- *    personas.cargo_alta, personas.cargo_baja...
+ *    personas.cargo_alta, personas.cargo_baja, personas.bloqueo...
  *  - Solo el superadmin crea, renombra o activa y desactiva usos (lo exige la ruta).
  *  - Un motivo no se borra: se desactiva su uso (uno por uno).
  *  - Crear un motivo con un nombre que ya existe le suma los usos nuevos.
@@ -28,7 +28,7 @@ import (
 )
 
 // ErrMotivoUsoInvalido: el uso falta o no es uno de los que existen (400).
-var ErrMotivoUsoInvalido = errors.New("uso de motivo no válido o ausente (por ahora: personas.alta, personas.baja, personas.grupo, personas.cargo_alta, personas.cargo_baja)")
+var ErrMotivoUsoInvalido = errors.New("uso de motivo no válido o ausente (por ahora: personas.alta, personas.baja, personas.grupo, personas.cargo_alta, personas.cargo_baja, personas.bloqueo)")
 
 // Usos que existen hoy. Cuando otro módulo tenga altas o bajas con motivos
 // propios se agrega acá su código ("modulo.operacion"); la base no cambia.
@@ -38,6 +38,7 @@ var usosMotivoValidos = map[string]bool{
 	"personas.grupo":      true,
 	"personas.cargo_alta": true,
 	"personas.cargo_baja": true,
+	"personas.bloqueo":    true,
 }
 
 // EntradaUsoMotivo: un uso que se pide al crear un motivo.
@@ -60,14 +61,14 @@ func usoMotivoCanonico(uso string) (string, error) {
 func usoMotivoPersonas(corto string) (string, error) {
 	c := strings.ToLower(strings.TrimSpace(corto))
 	switch c {
-	case "alta", "baja", "grupo", "cargo_alta", "cargo_baja":
+	case "alta", "baja", "grupo", "cargo_alta", "cargo_baja", "bloqueo":
 		return "personas." + c, nil
 	}
 	return "", ErrMotivoUsoInvalido
 }
 
 // ListOpcionesMotivoPersonas: motivos activos para el desplegable de
-// personas. corto = "alta", "baja", "grupo", "cargo_alta" o "cargo_baja".
+// personas. corto = "alta", "baja", "grupo", "cargo_alta", "cargo_baja" o "bloqueo".
 func (s *Service) ListOpcionesMotivoPersonas(corto string) ([]models.OpcionMotivo, error) {
 	uso, err := usoMotivoPersonas(corto)
 	if err != nil {

@@ -25,6 +25,7 @@ import (
 
 	"os"
 	"regexp"
+	"strconv"
 	"time"
 
 	"gestion-congregacion/backend/internal/auth"
@@ -651,6 +652,19 @@ func (s *Service) ChangePassword(personaID, actual, nueva string) error {
 		return ErrClaveActualIncorrecta
 	}
 	s.rdb.Del(ctx, key)
+
+	// Cuentas con cargo y superadmins: 12 caracteres o más.
+	a, err := s.GetActor(personaID)
+	if err != nil {
+		return err
+	}
+	id, err := strconv.Atoi(personaID)
+	if err != nil {
+		return err
+	}
+	if minimo := s.claveMinima(id, a.RolApp); len(nueva) < minimo {
+		return fmt.Errorf("%w: use %d caracteres o más", ErrClaveDebil, minimo)
+	}
 
 	// 4. Cifrar y guardar la nueva
 	nuevoHash, err := bcrypt.GenerateFromPassword([]byte(nueva), bcrypt.DefaultCost)

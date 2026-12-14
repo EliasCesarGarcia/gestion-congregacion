@@ -445,32 +445,15 @@ func (r *Repository) GetAllContactsForRecovery() ([]struct {
 // UpdateProfileField recibe el NOMBRE DE COLUMNA ya validado por el service
 // (lista blanca). Nunca debe llamarse con un campo que venga directo del cliente.
 func (r *Repository) UpdateProfileField(personaID, columna, valor string) error {
-	if columna == "username_temp" {
-		return r.db.Transaction(func(tx *gorm.DB) error {
-			if err := tx.Table("core_personas").Where("id = ?", personaID).Update("username_temp", valor).Error; err != nil {
-				return err
-			}
-			return tx.Table("core_usuarios").Where("persona_id = ?", personaID).Update("username_temp", valor).Error
-		})
-	}
 	return r.db.Table("core_personas").Where("id = ?", personaID).Update(columna, valor).Error
 }
 
 // UsernameTakenByOther indica si otra persona ya usa ese nombre de usuario
-// (se revisan core_personas y core_usuarios, sin distinguir mayúsculas).
+// (en core_personas, sin distinguir mayúsculas).
 func (r *Repository) UsernameTakenByOther(username, personaID string) (bool, error) {
 	var count int64
 	err := r.db.Table("core_personas").
 		Where("LOWER(username_temp) = LOWER(?) AND id::text <> ?", username, personaID).
-		Count(&count).Error
-	if err != nil {
-		return false, err
-	}
-	if count > 0 {
-		return true, nil
-	}
-	err = r.db.Table("core_usuarios").
-		Where("LOWER(username_temp) = LOWER(?) AND (persona_id IS NULL OR persona_id::text <> ?)", username, personaID).
 		Count(&count).Error
 	return count > 0, err
 }
@@ -538,33 +521,16 @@ func (r *Repository) CreateSecurityLog(titulo, desc string) error {
 	}).Error
 }
 
-// UpdatePassword guarda el hash nuevo en las dos tablas, en una sola transacción.
+// UpdatePassword guarda el hash nuevo y cierra las demás sesiones.
 func (r *Repository) UpdatePassword(personaID string, hash string) error {
-	return r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Table("core_usuarios").Where("persona_id = ?", personaID).Updates(map[string]interface{}{"password_hash": hash, "password_changed_at": time.Now()}).Error; err != nil {
-			return err
-		}
-		return tx.Table("core_personas").Where("id = ?", personaID).Updates(map[string]interface{}{"password_hash": hash, "password_changed_at": time.Now(), "sesion_version": gorm.Expr("sesion_version + 1")}).Error
-	})
+	return r.db.Table("core_personas").Where("id = ?", personaID).Updates(map[string]interface{}{"password_hash": hash, "password_changed_at": time.Now(), "sesion_version": gorm.Expr("sesion_version + 1")}).Error
 }
 
 // GetPasswordHashByPersona devuelve el hash vigente de una persona.
-// Mismo orden que el login: primero core_usuarios y, si no está, core_personas.
+// Misma fuente que el login: core_personas.
 func (r *Repository) GetPasswordHashByPersona(personaID string) (string, error) {
 	var hash string
-	res := r.db.Table("core_usuarios").
-		Select("COALESCE(password_hash, '')").
-		Where("persona_id = ?", personaID).
-		Limit(1).Scan(&hash)
-	if res.Error != nil {
-		return "", res.Error
-	}
-	if res.RowsAffected > 0 && hash != "" {
-		return hash, nil
-	}
-
-	hash = ""
-	res = r.db.Table("core_personas").
+	res := r.db.Table("core_personas").
 		Select("COALESCE(password_hash, '')").
 		Where("id = ?", personaID).
 		Limit(1).Scan(&hash)

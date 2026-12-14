@@ -51,6 +51,11 @@ func main() {
 		log.Fatal("CRÍTICO: JWT_SECRET debe tener al menos 32 caracteres.")
 	}
 
+	// Clave secreta con la que se guardan los códigos de activación.
+	if len(os.Getenv("ACTIVATION_PEPPER")) < 32 {
+		log.Fatal("CRÍTICO: ACTIVATION_PEPPER debe tener al menos 32 caracteres.")
+	}
+
 	// 2. Conexión a DB con Pool de alto rendimiento
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=require TimeZone=UTC",
 		os.Getenv("DB_HOST"),

@@ -33,6 +33,8 @@ func responderErrorLogin(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, service.ErrLoginCredenciales):
 		escribirErrorLogin(w, http.StatusUnauthorized, "el usuario o la contraseña no son correctos")
+	case errors.Is(err, service.ErrLoginBloqueado):
+		escribirErrorLogin(w, http.StatusForbidden, "ACCESO_BLOQUEADO")
 	case errors.Is(err, service.ErrLoginCaptchaFalta):
 		escribirErrorLogin(w, http.StatusForbidden, "SISTEMA: Comportamiento sospechoso. Resuelva el CAPTCHA.")
 	case errors.Is(err, service.ErrLoginCaptchaInvalido):

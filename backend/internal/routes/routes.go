@@ -53,6 +53,11 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.HandleFunc("GET /api/publicaciones", handlers.GetPublicaciones(svc))
 	mux.HandleFunc("POST /api/login-final", handlers.LoginSeguroHandler(svc))
 
+	// Activación por código (2026-12-13): pública; el código es la credencial.
+	mux.HandleFunc("POST /api/activar/verificar", handlers.VerificarActivacionHandler(svc))
+	mux.HandleFunc("POST /api/activar/rechazar", handlers.RechazarActivacionHandler(svc))
+	mux.HandleFunc("POST /api/activar/confirmar", handlers.ConfirmarActivacionHandler(svc))
+
 	// Recuperación de cuenta CERRADA (2026-10-21) hasta rehacer el login:
 	// estas rutas filtraban emails, mandaban correos sin límite y el PIN no
 	// estaba atado a ninguna cuenta. Se reabren con el flujo nuevo.
@@ -170,6 +175,12 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.Handle("GET /api/admin/superadmins/persona", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.DetalleSuperAdminHandler(svc)))))
 	mux.Handle("POST /api/admin/superadmins/agregar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.AgregarSuperAdminHandler(svc)))))
 	mux.Handle("POST /api/admin/superadmins/quitar", protegida(handlers.SuperAdminMiddleware(http.HandlerFunc(handlers.QuitarSuperAdminHandler(svc)))))
+
+	// Acceso de una persona (2026-12-13): encargados generales y superadmin.
+	mux.Handle("GET /api/personas/acceso", protegida(handlers.EstadoAccesoHandler(svc)))
+	mux.Handle("POST /api/personas/acceso/codigo", protegida(handlers.GenerarCodigoHandler(svc)))
+	mux.Handle("POST /api/personas/acceso/bloquear", protegida(handlers.BloquearAccesoHandler(svc)))
+	mux.Handle("POST /api/personas/acceso/desbloquear", protegida(handlers.DesbloquearAccesoHandler(svc)))
 
 	// Sesiones (S5)
 	mux.HandleFunc("POST /api/refresh", handlers.RefreshSesionHandler(svc))

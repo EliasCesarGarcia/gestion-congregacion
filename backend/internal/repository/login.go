@@ -28,31 +28,6 @@ import (
 	"gestion-congregacion/backend/internal/monitor"
 )
 
-const sqlLoginSelectUsuarios = `
-	core_usuarios.id,
-	core_usuarios.persona_id,
-	core_usuarios.username_temp as username_temp,
-	core_usuarios.password_hash,
-	core_personas.apellido_nombre as nombre_completo,
-	core_personas.url_imagen as foto_url,
-	core_personas.email,
-	core_personas.contacto,
-	core_personas.estado,
-	COALESCE(core_personas.rol_app, 'publicador') as rol_app,
-	COALESCE(core_congregaciones.id::text, '') as congregacion_id,
-	COALESCE(core_congregaciones.activa, false) as cong_activa,
-	core_congregaciones.nombre as congregacion_nombre,
-	core_congregaciones.numero_congregacion,
-	core_congregaciones.zona_horaria,
-	core_congregaciones.direccion,
-	core_congregaciones.codigo_postal,
-	core_congregaciones.ciudad,
-	core_congregaciones.partido,
-	core_congregaciones.provincia_estado as provincia,
-	core_congregaciones.pais,
-	core_congregaciones.region
-`
-
 const sqlLoginSelectPersonas = `
 	core_personas.id as persona_id,
 	core_personas.apellido_nombre as nombre_completo,
@@ -125,31 +100,15 @@ func (r *Repository) GetUserForLoginSeguro(username string) (*models.Usuario, er
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Intento 1: usuarios con acceso en core_usuarios
-	var u models.Usuario
-	res := r.db.WithContext(ctx).Table("core_usuarios").
-		Select(sqlLoginSelectUsuarios).
-		Joins("LEFT JOIN core_personas ON core_personas.id = core_usuarios.persona_id").
-		Joins("LEFT JOIN core_congregaciones ON core_congregaciones.id = core_usuarios.congregacion_id").
-		Where("LOWER(core_usuarios.username_temp) = LOWER(?) AND core_personas.estado = 'ALTA'", username).
-		Limit(1).Scan(&u)
-	if res.Error != nil {
-		return nil, loginFalla(res.Error, 1)
-	}
-	if res.RowsAffected > 0 {
-		monitor.ResetFailures()
-		return &u, nil
-	}
-
-	// Intento 2: persona normal en core_personas
+	// Única fuente de usuario y contraseña: core_personas
 	var p models.Usuario
-	res = r.db.WithContext(ctx).Table("core_personas").
+	res := r.db.WithContext(ctx).Table("core_personas").
 		Select(sqlLoginSelectPersonas).
 		Joins("LEFT JOIN core_congregaciones ON core_congregaciones.id = core_personas.congregacion_id").
 		Where("LOWER(core_personas.username_temp) = LOWER(?) AND core_personas.estado = 'ALTA'", username).
 		Limit(1).Scan(&p)
 	if res.Error != nil {
-		return nil, loginFalla(res.Error, 2)
+		return nil, loginFalla(res.Error, 1)
 	}
 	monitor.ResetFailures()
 	if res.RowsAffected == 0 {
