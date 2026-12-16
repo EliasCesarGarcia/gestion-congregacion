@@ -17,6 +17,7 @@ export const USOS = [
   { id: "personas.grupo", clave: "mc_uso_grupo", texto: "Cambio de grupo", cargo: false },
   { id: "personas.cargo_alta", clave: "mc_uso_cargo_alta", texto: "Alta de cargo", cargo: true },
   { id: "personas.cargo_baja", clave: "mc_uso_cargo_baja", texto: "Baja de cargo", cargo: true },
+  { id: "personas.bloqueo", clave: "mc_uso_bloqueo", texto: "Bloqueo de acceso", cargo: false },
 ];
 
 // Columnas de los usos: Uso, Estado, Orden y Acciones. Las tres últimas son

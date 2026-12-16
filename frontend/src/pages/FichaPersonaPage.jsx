@@ -17,8 +17,8 @@
  * vuelve a Personas, o a la pantalla de la que se llegó si el enlace trae
  * ?volver=superadmins o ?volver=grupos (ver lib/backOrigin.js). La foto se arma con lib/profileImage.js (igual que el menú lateral).
  *
- * Todo el texto va alineado a la izquierda; solo los títulos de sección van
- * centrados (TituloSeccion).
+ * Todo el texto va alineado a la izquierda, también los títulos de sección.
+ * La tarjeta "Acceso a la aplicación" (PersonAccess) va antes del historial.
  *
  * SEGURIDAD: el chequeo de abajo solo oculta la pantalla. El backend responde
  * igual a una persona inexistente que a una de otra congregación.
@@ -37,6 +37,7 @@ import Etiqueta from "../components/ui/Etiqueta";
 import TituloSeccion from "../components/ui/TituloSeccion";
 import HistorialPersona from "../components/personas/HistorialPersona";
 import BajaReactivarPersona from "../components/personas/BajaReactivarPersona";
+import PersonAccess from "../components/personas/PersonAccess";
 import { ROLES } from "../config/personasConfig";
 import { fechaCorta, hoyISO, textoDuracion } from "../lib/fechas";
 import { backQuery } from "../lib/backOrigin";
@@ -56,11 +57,11 @@ function Fila({ etiqueta, children }) {
   );
 }
 
-// Tarjeta con título de sección centrado y filas separadas por una línea fina.
+// Tarjeta con título de sección a la izquierda y filas separadas por una línea fina.
 function Bloque({ titulo, children }) {
   return (
     <Tarjeta>
-      <TituloSeccion>{titulo}</TituloSeccion>
+      <TituloSeccion alinear="inicio">{titulo}</TituloSeccion>
       <dl className="mt-1 divide-y divide-jw-border">{children}</dl>
     </Tarjeta>
   );
@@ -343,12 +344,15 @@ function FichaPersonaPage() {
       {/* 5. Detalles, al final */}
       {p.detalles && (
         <Tarjeta>
-          <TituloSeccion>{t("per_detalles", "Detalles")}</TituloSeccion>
+          <TituloSeccion alinear="inicio">{t("per_detalles", "Detalles")}</TituloSeccion>
           <p className="mt-3 text-sm text-jw-text-main whitespace-pre-line break-words">
             {p.detalles}
           </p>
         </Tarjeta>
       )}
+
+      {/* 6. Acceso: cuenta, código y bloqueo */}
+      <PersonAccess key={clave} persona={p} sufijo={sufijoVolver} />
 
       <HistorialPersona historial={datos.historial} />
     </div>

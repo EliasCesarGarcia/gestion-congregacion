@@ -32,6 +32,8 @@ import AdminModulosPage from "./pages/AdminModulosPage"; // Panel de superadmin:
 import AdminEncargadosPage from "./pages/AdminEncargadosPage"; // Departamentos: encargados y auxiliares
 import PersonasPage from "./pages/PersonasPage"; // Módulo de personas (encargados generales y superadmin)
 import FichaPersonaPage from "./pages/FichaPersonaPage"; // Ficha de una persona
+import AccessHistoryPage from "./pages/AccessHistoryPage"; // Historial de bloqueos
+import ActivationPage from "./pages/ActivationPage"; // Activación por código
 import AdminMotivosPage from "./pages/AdminMotivosPage"; // Panel de superadmin: motivos de puestos
 import AdminCongregacionesPage from "./pages/AdminCongregacionesPage"; // Panel de superadmin: congregaciones
 import NuevaPersonaPage from "./pages/NuevaPersonaPage"; // Alta de persona
@@ -119,6 +121,19 @@ function App() {
         <MigasAdmin />
 
         <Routes>
+          {/* RUTA PÚBLICA: activación de cuenta por código */}
+          <Route
+            path="/activar"
+            element={
+              <>
+                <Helmet>
+                  <title>Activar mi cuenta | Gestión Local</title>
+                </Helmet>
+                <ActivationPage />
+              </>
+            }
+          />
+
           {/* RUTA PÚBLICA: Acceso libre para autenticación */}
           <Route
             path="/login"
@@ -324,6 +339,19 @@ function App() {
                   />
                 </Helmet>
                 <EditarPersonaPage />
+              </RutaProtegida>
+            }
+          />
+
+          {/* Historial de bloqueos de una persona */}
+          <Route
+            path="/personas/:id/acceso"
+            element={
+              <RutaProtegida>
+                <Helmet>
+                  <title>Historial de bloqueos | Gestión Local</title>
+                </Helmet>
+                <AccessHistoryPage />
               </RutaProtegida>
             }
           />

@@ -11,7 +11,7 @@
  *      /admin/superadmins/historial, que lleva una miga más)
  *  - Gestión de personas (superadmin y coordinador, secretario o servicio):
  *      Gestión de personas › Personas | Grupos | Encargados de departamentos
- *      | Nueva persona | Ficha | Editar
+ *      | Nueva persona | Ficha | Editar | Historial de bloqueos
  *      "Nueva persona" abierta desde cargos (?volver=cargos) muestra
  *      Gestión de personas › Cargos de la congregación › Nueva persona.
  *
@@ -200,6 +200,21 @@ function migasDe(ruta, buscar) {
             { r: FICHA, to: aFicha },
             { r: EDITAR },
           ],
+    };
+  }
+
+  const acceso = /^\/personas\/(\d+)\/acceso$/.exec(ruta);
+  if (acceso) {
+    const aFicha = `/personas/${acceso[1]}${sufijo}`;
+    const HISTORIAL = ["acc_historial", "Historial de bloqueos"];
+    const base = origen
+      ? MIGAS_ORIGEN[origen.key]
+      : [{ r: GRUPO }, { r: PERSONAS, to: "/personas" }];
+    return {
+      acceso: "encargado",
+      ancho: "max-w-3xl",
+      volver: { r: FICHA, to: aFicha },
+      items: [...base, { r: FICHA, to: aFicha }, { r: HISTORIAL }],
     };
   }
 

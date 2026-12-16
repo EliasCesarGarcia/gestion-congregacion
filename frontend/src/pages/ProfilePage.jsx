@@ -7,7 +7,23 @@
  * Implementa:
  * 1. Internacionalización (i18n) con soporte completo para idiomas RTL (Árabe/Hebreo).
  * 2. SEO 2026: Metadatos dinámicos mediante React Helmet y optimización de LCP con WebP.
- * 3. SEGURIDAD: Validación de integridad de archivos en el cliente y flujo MFA (Multi-Factor Authentication) mediante PIN.
+ * 3. SEGURIDAD: Validación de integridad de archivos en el cliente y cambio de contraseña con la contraseña actual.
+ *
+ * CAMBIOS (seguridad, 15/12):
+ *  - Se quitó el paso del PIN por correo (/api/request-pin y /api/verify-pin
+ *    están cerradas con 503, así que ningún dato se podía editar). El backend
+ *    nunca exigió ese PIN: la seguridad real es la sesión y, para cambiar la
+ *    contraseña, la contraseña actual.
+ *  - Mínimo de clave: 12 caracteres para cuentas con cargo y superadmins
+ *    (permisos.es_superadmin || permisos.es_encargado_general), 8 para el
+ *    resto. El backend vuelve a comprobarlo y es quien decide.
+ *  - La guía de escritura de la clave y la del USUARIO (3 a 40 caracteres, sin
+ *    espacios) se calculan al escribir, con ícono y texto legibles en todos
+ *    los temas. Antes el formulario de usuario mostraba reglas de contraseña.
+ *  - Los errores del servidor se muestran con su texto (400 clave débil, 429
+ *    demasiados intentos, 409 usuario en uso, etc.).
+ *  - Se dejó de pedir /api/check-username (esa ruta ya no existe) y de enviar
+ *    persona_id y usuario_id (el backend toma la persona de la sesión).
  * 4. UX ADAPTATIVA: Uso de Propiedades Lógicas de CSS (Logical Properties) para auto-espejado de interfaz.
  */
 
@@ -25,7 +41,6 @@ import {
   Camera,
   Loader2,
   CheckCircle2,
-  AlertCircle,
   Eye,
   EyeOff,
   UserCircle,
@@ -33,8 +48,7 @@ import {
   FileText,
   LogOut,
   ArrowRight,
-  Lock,
-  ShieldCheck,
+  Circle,
   Phone,
   Hash,
   ShieldAlert,
@@ -60,25 +74,77 @@ import { useNavigate } from "react-router-dom"; // Navegador interno de la aplic
 import Modal from "../components/Modal"; // Ventanas emergentes de aviso
 import Boton from "../components/ui/Boton";
 import TituloSeccion from "../components/ui/TituloSeccion";
+import Aviso from "../components/ui/Aviso";
 
 // ==========================================================
 // --- COMPONENTES AUXILIARES (PIEZAS PEQUEÑAS DE LA WEB) ---
 // ==========================================================
 
 /**
- * ReqItem: Muestra una bolita verde o gris para indicar si la contraseña cumple un requisito.
+ * ReqItem: un requisito de la guía de escritura. Lleva ícono y texto (no solo
+ * color) y un aviso para lectores de pantalla; usa colores del tema para leerse
+ * en cualquier tema y horario.
  */
 function ReqItem({ met, text }) {
+  const { t } = useTranslation();
+  const Icono = met ? CheckCircle2 : Circle;
   return (
     <div
-      className={`flex items-center gap-2 text-[10px] font-black uppercase tracking-tighter transition-colors ${met ? "text-green-600" : "text-gray-300"}`}
+      className={`flex items-start gap-2 text-start text-xs sm:text-sm transition-colors ${met ? "font-semibold text-jw-text-main" : "text-jw-texto-suave"}`}
     >
-      <div
-        className={`w-2 h-2 rounded-full transition-all ${met ? "bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]" : "bg-gray-200"}`}
+      <Icono
+        className={`mt-0.5 size-4 shrink-0 ${met ? "text-green-600" : "text-jw-texto-suave"}`}
+        aria-hidden="true"
       />
-      {text}
+      <span className="min-w-0 break-words">{text}</span>
+      <span className="sr-only">
+        {met
+          ? t("profile_req_ok", "cumplido")
+          : t("profile_req_pendiente", "pendiente")}
+      </span>
     </div>
   );
+}
+
+// --- REGLAS DE CLAVE Y USUARIO (las mismas que aplica el backend) ---
+const CLAVE_MINIMA_NORMAL = 8;
+const CLAVE_MINIMA_CARGO = 12; // cuentas con cargo y superadmins
+const CLAVE_MAX_BYTES = 72; // máximo que admite bcrypt
+const USUARIO_MIN = 3;
+const USUARIO_MAX = 40;
+
+// Caja de la guía de escritura (una columna en celular, dos desde sm).
+const GUIA_CLASE =
+  "grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-control border border-jw-borde-suave bg-jw-fondo-campo shadow-tarjeta";
+
+const largoEnBytes = (texto) => new TextEncoder().encode(texto).length;
+
+// Qué requisitos cumple una clave (mayúscula, número y símbolo; símbolo es
+// cualquier carácter que no sea letra a-z ni número, igual que el backend).
+function evaluarClave(clave, minimo) {
+  return {
+    length: clave.length >= minimo,
+    upper: /[A-Z]/.test(clave),
+    number: /[0-9]/.test(clave),
+    symbol: /[^a-zA-Z0-9]/.test(clave),
+    maximo: largoEnBytes(clave) <= CLAVE_MAX_BYTES,
+  };
+}
+
+const claveFuerte = (clave, minimo) => {
+  const r = evaluarClave(clave, minimo);
+  return r.length && r.upper && r.number && r.symbol && r.maximo;
+};
+
+// Qué requisitos cumple un usuario: largo (el backend cuenta bytes) y sin
+// espacios ni caracteres de control (el login los rechaza).
+function evaluarUsuario(valor) {
+  const v = String(valor ?? "").trim();
+  const bytes = largoEnBytes(v);
+  return {
+    largo: bytes >= USUARIO_MIN && bytes <= USUARIO_MAX,
+    sinEspacios: v.length > 0 && !/[\s\p{C}]/u.test(v),
+  };
 }
 
 /**
@@ -139,7 +205,7 @@ function EditableRow({ label, value, icon, onEdit }) {
         onClick={onEdit}
         className="w-full sm:w-auto bg-slate-200 px-5 py-2.5 sm:px-4 sm:py-2 rounded-xl text-jw-blue font-bold text-[11px] hover:bg-jw-blue hover:text-white transition-all duration-300 hover:scale-105 active:scale-95 uppercase tracking-widest border border-jw-border sm:border-transparent hover:border-jw-blue italic shadow-sm sm:shadow-none"
       >
-        {t("profile_btn_modify")}
+        {t("profile_btn_modify", "Modificar")}
       </button>
     </div>
   );
@@ -153,7 +219,13 @@ function ProfilePage() {
   // --- BLOQUE 1: CONFIGURACIÓN E IDIOMAS ---
   const { t, i18n, ready } = useTranslation(); // Herramienta para traducir textos
 
-  const { user, login, logoutTodos } = useContext(AppContext); // 'user' ya es el objeto directo
+  const { user, login, logoutTodos, permisos } = useContext(AppContext); // 'user' ya es el objeto directo
+
+  // Cuentas con cargo y superadmins: clave de 12 o más (el backend lo vuelve a exigir)
+  const claveMinima =
+    permisos?.es_superadmin || permisos?.es_encargado_general
+      ? CLAVE_MINIMA_CARGO
+      : CLAVE_MINIMA_NORMAL;
 
   const navigate = useNavigate(); // Herramienta para moverse entre páginas
   const fileInputRef = useRef(null); // Referencia oculta para el selector de archivos
@@ -166,8 +238,7 @@ function ProfilePage() {
   // --- BLOQUE 2: ESTADOS (LA MEMORIA DE LA PÁGINA) ---
   const [loading, setLoading] = useState(false); // Indica si el sistema está trabajando
   const [editingField, setEditingField] = useState(null); // Qué campo estamos cambiando ahora
-  const [verificationStep, setVerificationStep] = useState(0); // En qué paso de seguridad estamos
-  const [pin, setPin] = useState(""); // El código secreto que escribe el usuario
+  const [verificationStep, setVerificationStep] = useState(0); // 0 = sin editar, 4 = formulario abierto (ya no hay PIN)
   const [modal, setModal] = useState({
     show: false,
     type: "confirm",
@@ -177,7 +248,6 @@ function ProfilePage() {
   });
   const [seguridadDate, setSeguridadDate] = useState(""); // Fecha traducida de seguridad
   const [imgTimestamp, setImgTimestamp] = useState(Date.now()); // Para refrescar la foto al instante
-  const [toast, setToast] = useState(false); // Pequeño aviso flotante
 
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -190,14 +260,7 @@ function ProfilePage() {
     adminNote: "",
     descripcionLarga: "",
   });
-  const [usernameExists, setUsernameExists] = useState(false);
-  const [suggestions, setSuggestions] = useState([]);
-  const [reqs, setReqs] = useState({
-    length: false,
-    upper: false,
-    number: false,
-    symbol: false,
-  });
+  const [usernameExists, setUsernameExists] = useState(false); // el servidor dijo que ya está en uso (409)
   const [showAdminBroadcast, setShowAdminBroadcast] = useState(false);
   const [avatarGender, setAvatarGender] = useState(null);
   const [showGallery, setShowGallery] = useState(true);
@@ -219,7 +282,7 @@ function ProfilePage() {
           }),
         );
       })
-      .catch(() => setSeguridadDate(t("profile_not_available")));
+      .catch(() => setSeguridadDate(t("profile_not_available", "No disponible")));
 
     if (window.location.hash === "#seguridad") {
       const element = document.getElementById("seguridad");
@@ -231,57 +294,16 @@ function ProfilePage() {
     }
   }, [i18n.language, t]);
 
-  // Revisa si el nombre de usuario ya está ocupado mientras escribes
-  useEffect(() => {
-    if (editingField === "username" && formValues.newValue.length > 2) {
-      const delay = setTimeout(async () => {
-        try {
-          const res = await axios.get(
-            `/api/check-username?username=${formValues.newValue}&persona_id=${user.persona_id}`,
-          );
-          setUsernameExists(res.data.exists);
-          setSuggestions(res.data.suggestions || []);
-        } catch {
-          console.error("Error validando usuario");
-        }
-      }, 400);
-      return () => clearTimeout(delay);
-    }
-  }, [formValues.newValue, editingField, user?.persona_id]);
-
   if (!ready) return null; // Si el idioma no cargó, esperamos un milisegundo antes de renderizar
 
   // --- BLOQUE 4: ACCIONES (CAMBIAR DATOS, SUBIR FOTOS) ---
 
-  const validateRequirements = (val) => {
-    setReqs({
-      length: val.length >= 8,
-      upper: /[A-Z]/.test(val),
-      number: /[0-9]/.test(val),
-      symbol: /[^a-zA-Z0-9]/.test(val),
-    });
-  };
-
-  const maskEmail = (email) => {
-    if (!email) return "";
-    const [name, domain] = email.split("@");
-    return `${name[0]}${"*".repeat(name.length - 2)}${name.slice(-1)}@${domain}`;
-  };
-
-  const isPassStrong = (p) => {
-    const hasLen = p.length >= 8;
-    const hasUpper = /[A-Z]/.test(p);
-    const hasNum = /[0-9]/.test(p);
-    const hasSym = /[^a-zA-Z0-9]/.test(p);
-    return hasLen && hasUpper && hasNum && hasSym;
-  };
-
   // --- MANEJADORES DE ACCIONES ---
   const handleEditClick = (field) => {
     setEditingField(field);
-    setVerificationStep(2);
-    setPin("");
-    setReqs({ length: false, upper: false, number: false, symbol: false });
+    // Sin PIN por correo: se abre directo el formulario.
+    setVerificationStep(4);
+    setUsernameExists(false);
     let initialVal = "";
     if (field === "contacto")
       initialVal = (user.contacto || "").replace(/\D/g, "");
@@ -292,48 +314,6 @@ function ProfilePage() {
       currentPass: "",
       confirmPass: "",
     });
-  };
-
-  // Envía un PIN secreto al correo para verificar que eres tú
-  const handleSendCode = async () => {
-    setLoading(true);
-    try {
-      await axios.post("/api/request-pin", {
-        email: user.email,
-        username: user.username,
-        congregacion: user.congregacion_nombre,
-      });
-      setToast(true);
-      setTimeout(() => setToast(false), 3000);
-      setVerificationStep(3);
-    } catch {
-      setModal({
-        show: true,
-        type: "error",
-        title: t("error"),
-        message: t("profile_error_pin_send"),
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Revisa si el código que escribiste es el correcto
-  const handleVerifyCode = async () => {
-    setLoading(true);
-    try {
-      await axios.post("/api/verify-pin", { pin });
-      setVerificationStep(4);
-    } catch {
-      setModal({
-        show: true,
-        type: "error",
-        title: t("profile_verify_title"),
-        message: t("profile_error_pin_invalid"),
-      });
-    } finally {
-      setLoading(false);
-    }
   };
 
   // --- FUNCIÓN REFORZADA (SEGURIDAD ELITE): Subir una foto real ---
@@ -348,7 +328,7 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "error",
-        title: t("error"),
+        title: t("error", "Error"),
         message: "Solo se admiten imágenes JPG, PNG o WebP.",
       });
       return;
@@ -357,7 +337,7 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "error",
-        title: t("error"),
+        title: t("error", "Error"),
         message: "La imagen es demasiado grande (Máximo 5MB).",
       });
       return;
@@ -389,15 +369,15 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "success",
-        title: t("success"),
-        message: t("profile_photo_success"),
+        title: t("success", "Listo"),
+        message: t("profile_photo_success", "Su foto de perfil se actualizó."),
       });
     } catch {
       setModal({
         show: true,
         type: "error",
-        title: t("error"),
-        message: t("profile_error_auth"),
+        title: t("error", "Error"),
+        message: t("profile_error_auth", "No se pudo guardar la foto. Intente de nuevo."),
       });
     } finally {
       setLoading(false);
@@ -409,8 +389,8 @@ function ProfilePage() {
     setModal({
       show: true,
       type: "confirm",
-      title: t("profile_avatar_confirm_title"),
-      message: t("profile_avatar_confirm_msg"),
+      title: t("profile_avatar_confirm_title", "¿Usar este avatar?"),
+      message: t("profile_avatar_confirm_msg", "Se usará como su foto de perfil."),
       onConfirm: async () => {
         setLoading(true);
         setModal({ ...modal, show: false });
@@ -425,15 +405,15 @@ function ProfilePage() {
           setModal({
             show: true,
             type: "success",
-            title: t("success"),
-            message: t("profile_avatar_success"),
+            title: t("success", "Listo"),
+            message: t("profile_avatar_success", "Su avatar se actualizó."),
           });
         } catch {
           setModal({
             show: true,
             type: "error",
-            title: t("error"),
-            message: t("profile_error_auth"),
+            title: t("error", "Error"),
+            message: t("profile_error_auth", "No se pudo guardar la foto. Intente de nuevo."),
           });
         } finally {
           setLoading(false);
@@ -442,26 +422,130 @@ function ProfilePage() {
     });
   };
 
+  // Texto del error al guardar, según lo que respondió el backend
+  const mensajeDeErrorGuardado = (status, textoServidor) => {
+    if (status === 429) {
+      return t(
+        "profile_error_intentos",
+        "Demasiados intentos fallidos. Espere unos minutos antes de volver a probar.",
+      );
+    }
+    if (editingField === "password") {
+      if (status === 403) return t("profile_error_pass", "La contraseña actual no es correcta.");
+      if (status === 400) {
+        return textoServidor
+          ? textoServidor.charAt(0).toUpperCase() + textoServidor.slice(1)
+          : t("profile_error_strong_pass", "La contraseña nueva no cumple los requisitos.");
+      }
+    }
+    if (status === 400) {
+      if (editingField === "username") {
+        return t("profile_error_usuario", {
+          defaultValue:
+            "El usuario debe tener entre {{min}} y {{max}} caracteres y no puede tener espacios.",
+          min: USUARIO_MIN,
+          max: USUARIO_MAX,
+        });
+      }
+      if (editingField === "email") {
+        return t("profile_error_correo", "El correo no es válido.");
+      }
+      if (editingField === "contacto") {
+        return t(
+          "profile_error_contacto",
+          "El teléfono debe tener solo números, entre 8 y 20 dígitos.",
+        );
+      }
+    }
+    return t("profile_error_save", "No se pudo guardar el cambio. Intente de nuevo.");
+  };
+
+  // Textos de cada dato editable: los avisos nombran lo que se está cambiando
+  const textosCampo = (campo, valor = "") => {
+    switch (campo) {
+      case "password":
+        return {
+          etiqueta: t("profile_label_password", "Contraseña"),
+          tituloOk: t("profile_ok_title_password", "Contraseña actualizada"),
+          mensajeOk: t(
+            "profile_ok_msg_password",
+            "Su contraseña se cambió correctamente. En sus otros dispositivos tendrá que ingresar de nuevo.",
+          ),
+          tituloError: t(
+            "profile_err_title_password",
+            "No se pudo cambiar la contraseña",
+          ),
+        };
+      case "username":
+        return {
+          etiqueta: t("profile_label_username", "Usuario"),
+          tituloOk: t("profile_ok_title_username", "Usuario actualizado"),
+          mensajeOk: t("profile_ok_msg_username", {
+            defaultValue:
+              "Su nuevo usuario es «{{valor}}». Úselo la próxima vez que ingrese.",
+            valor,
+          }),
+          tituloError: t(
+            "profile_err_title_username",
+            "No se pudo cambiar el usuario",
+          ),
+        };
+      case "email":
+        return {
+          etiqueta: t("profile_label_email", "Correo electrónico"),
+          tituloOk: t("profile_ok_title_email", "Correo actualizado"),
+          mensajeOk: t(
+            "profile_ok_msg_email",
+            "Su correo electrónico se guardó correctamente.",
+          ),
+          tituloError: t(
+            "profile_err_title_email",
+            "No se pudo cambiar el correo",
+          ),
+        };
+      case "contacto":
+        return {
+          etiqueta: t("profile_label_contacto", "Teléfono"),
+          tituloOk: t("profile_ok_title_contacto", "Teléfono actualizado"),
+          mensajeOk: t(
+            "profile_ok_msg_contacto",
+            "Su número de teléfono se guardó correctamente.",
+          ),
+          tituloError: t(
+            "profile_err_title_contacto",
+            "No se pudo cambiar el teléfono",
+          ),
+        };
+      default:
+        return {
+          etiqueta: "",
+          tituloOk: t("done", "Listo"),
+          mensajeOk: t("profile_update_success", "El cambio se guardó correctamente."),
+          tituloError: t("error", "Error"),
+        };
+    }
+  };
+
   // Finaliza el cambio de datos (email, clave, etc) en la base de datos
   const processUpdate = async () => {
     setModal({ ...modal, show: false });
     setLoading(true);
     try {
-      const cleanValue =
-        editingField === "contacto"
-          ? formValues.newValue.replace(/\D/g, "")
-          : formValues.newValue;
+      // Se envía y se guarda igual que lo deja el backend (usuario y correo en minúsculas)
+      let cleanValue = formValues.newValue;
+      if (editingField === "contacto") {
+        cleanValue = cleanValue.replace(/\D/g, "");
+      }
+      if (editingField === "username" || editingField === "email") {
+        cleanValue = cleanValue.trim().toLowerCase();
+      }
       if (editingField === "password") {
         await axios.post("/api/reset-password", {
-          username: user.username,
           current_password: formValues.currentPass,
           new_password: formValues.newValue,
-          persona_id: String(user.persona_id),
         });
       } else {
         await axios.post("/api/update-profile", {
-          persona_id: String(user.persona_id),
-          usuario_id: user.id || "",
           campo: editingField,
           valor: cleanValue,
         });
@@ -470,23 +554,30 @@ function ProfilePage() {
       if (editingField !== "password") {
         login({ ...user, [editingField]: cleanValue });
       }
+      const textos = textosCampo(editingField, cleanValue);
       setModal({
         show: true,
         type: "success",
-        title: t("done"),
-        message: t("profile_update_success"),
+        title: textos.tituloOk,
+        message: textos.mensajeOk,
       });
       setEditingField(null);
       setVerificationStep(0);
     } catch (err) {
+      const status = err.response?.status;
+      // El backend responde los errores como texto plano
+      const textoServidor =
+        typeof err.response?.data === "string" ? err.response.data.trim() : "";
+      // Usuario ocupado: se avisa dentro del formulario, sin ventana
+      if (editingField === "username" && status === 409) {
+        setUsernameExists(true);
+        return;
+      }
       setModal({
         show: true,
         type: "error",
-        title: t("error"),
-        message:
-          err.response?.status === 403
-            ? t("profile_error_pass")
-            : t("profile_error_save"),
+        title: textosCampo(editingField).tituloError,
+        message: mensajeDeErrorGuardado(status, textoServidor),
       });
     } finally {
       setLoading(false);
@@ -494,23 +585,57 @@ function ProfilePage() {
   };
 
   const handleSaveClick = () => {
+    const mostrarError = (message) =>
+      setModal({
+        show: true,
+        type: "error",
+        title: textosCampo(editingField).tituloError,
+        message,
+      });
+
     if (editingField === "password") {
-      if (!isPassStrong(formValues.newValue)) {
-        setModal({
-          show: true,
-          type: "error",
-          title: t("error"),
-          message: t("profile_error_strong_pass"),
-        });
+      // Sin la actual no se envía: cada intento fallido cuenta (5 en 15 minutos)
+      if (!formValues.currentPass) {
+        mostrarError(
+          t("profile_error_current_vacia", "Escriba su contraseña actual."),
+        );
+        return;
+      }
+      if (!claveFuerte(formValues.newValue, claveMinima)) {
+        mostrarError(
+          t("profile_error_clave_min", {
+            defaultValue:
+              "La contraseña nueva debe tener al menos {{n}} caracteres, una mayúscula, un número y un símbolo.",
+            n: claveMinima,
+          }),
+        );
+        return;
+      }
+      if (formValues.newValue === formValues.currentPass) {
+        mostrarError(
+          t(
+            "profile_error_clave_igual",
+            "La contraseña nueva debe ser distinta de la actual.",
+          ),
+        );
         return;
       }
       if (formValues.newValue !== formValues.confirmPass) {
-        setModal({
-          show: true,
-          type: "error",
-          title: t("error"),
-          message: t("profile_error_match_pass"),
-        });
+        mostrarError(t("profile_error_match_pass", "La contraseña nueva y su confirmación no coinciden."));
+        return;
+      }
+    }
+    if (editingField === "username") {
+      const u = evaluarUsuario(formValues.newValue);
+      if (!u.largo || !u.sinEspacios) {
+        mostrarError(
+          t("profile_error_usuario", {
+            defaultValue:
+              "El usuario debe tener entre {{min}} y {{max}} caracteres y no puede tener espacios.",
+            min: USUARIO_MIN,
+            max: USUARIO_MAX,
+          }),
+        );
         return;
       }
     }
@@ -528,8 +653,8 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "success",
-        title: t("profile_broadcast_success_title"),
-        message: t("profile_broadcast_success_msg"),
+        title: t("profile_broadcast_success_title", "Novedad publicada"),
+        message: t("profile_broadcast_success_msg", "La novedad de seguridad ya se publicó."),
       });
       setFormValues({ ...formValues, adminNote: "", descripcionLarga: "" });
       setShowAdminBroadcast(false);
@@ -537,8 +662,8 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "error",
-        title: t("error"),
-        message: t("profile_error_broadcast"),
+        title: t("error", "Error"),
+        message: t("profile_error_broadcast", "No se pudo publicar la novedad de seguridad."),
       });
     } finally {
       setLoading(false);
@@ -550,16 +675,16 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "error",
-        title: t("incomplete"),
-        message: t("profile_error_incomplete"),
+        title: t("incomplete", "Faltan datos"),
+        message: t("profile_error_incomplete", "Complete el título y la descripción."),
       });
       return;
     }
     setModal({
       show: true,
       type: "confirm",
-      title: t("profile_confirm_broadcast_title"),
-      message: t("profile_confirm_broadcast_msg"),
+      title: t("profile_confirm_broadcast_title", "¿Publicar la novedad?"),
+      message: t("profile_confirm_broadcast_msg", "Se avisará a todas las personas que estén conectadas."),
       onConfirm: handlePublicarUpdate,
     });
   };
@@ -572,7 +697,7 @@ function ProfilePage() {
       setModal({
         show: true,
         type: "error",
-        title: t("error"),
+        title: t("error", "Error"),
         message: t("profile_sesiones_error", "No se pudieron cerrar las sesiones."),
       });
     }
@@ -585,19 +710,18 @@ function ProfilePage() {
     const passwordsMatch =
       formValues.newValue === formValues.confirmPass &&
       formValues.confirmPass !== "";
+    const reqsClave = evaluarClave(formValues.newValue, claveMinima);
+    const reqsUsuario = evaluarUsuario(formValues.newValue);
     return (
       <div className="mt-4 p-6 rounded-2xl border bg-jw-body border-jw-border animate-in slide-in-from-top-4">
-        <div className="flex items-center gap-2 mb-6 font-bold text-[10px] uppercase tracking-widest italic text-green-600">
-          <ShieldCheck size={14} /> {t("profile_edit_verified")}
-        </div>
         <div className="space-y-4 max-w-md text-start">
           <h3 className="text-sm font-bold text-jw-navy mb-6 uppercase italic tracking-tight">
-            {t("profile_edit_modify")} {t(`profile_${editingField}_label`)}
+            {t("profile_edit_modify", "Modificar")} {textosCampo(editingField).etiqueta}
           </h3>
           {editingField === "password" ? (
             <div className="space-y-4">
               <PassInput
-                placeholder={t("profile_edit_placeholder_current")}
+                placeholder={t("profile_edit_placeholder_current", "Contraseña actual")}
                 show={showCurrent}
                 setShow={setShowCurrent}
                 value={formValues.currentPass}
@@ -607,28 +731,59 @@ function ProfilePage() {
               />
               <div className="space-y-2">
                 <PassInput
-                  placeholder={t("profile_edit_placeholder_new")}
+                  placeholder={t("profile_edit_placeholder_new", "Contraseña nueva")}
                   show={showNew}
                   setShow={setShowNew}
                   value={formValues.newValue}
-                  onChange={(val) => {
-                    setFormValues({ ...formValues, newValue: val });
-                    validateRequirements(val); // Usamos la función que ya definiste arriba para mantener el código limpio
-                  }}
+                  onChange={(val) =>
+                    setFormValues({ ...formValues, newValue: val })
+                  }
                 />
-
-                <div className="grid grid-cols-2 gap-3 p-4 bg-white rounded-2xl border border-gray-100 shadow-sm">
-                  <ReqItem met={reqs.length} text={t("profile_edit_req_len")} />
+                <p className="text-xs text-jw-texto-suave text-start">
+                  {claveMinima > CLAVE_MINIMA_NORMAL
+                    ? t("profile_edit_clave_cargo", {
+                        defaultValue:
+                          "Su cuenta tiene un cargo: la contraseña necesita al menos {{n}} caracteres.",
+                        n: claveMinima,
+                      })
+                    : t(
+                        "profile_edit_clave_guia",
+                        "Escriba una contraseña que cumpla todo lo siguiente:",
+                      )}
+                </p>
+                <div className={GUIA_CLASE}>
                   <ReqItem
-                    met={reqs.upper}
-                    text={t("profile_edit_req_upper")}
+                    met={reqsClave.length}
+                    text={t("profile_edit_req_len_n", {
+                      defaultValue: "Mínimo {{n}} caracteres",
+                      n: claveMinima,
+                    })}
                   />
-                  <ReqItem met={reqs.number} text={t("profile_edit_req_num")} />
-                  <ReqItem met={reqs.symbol} text={t("profile_edit_req_sym")} />
+                  <ReqItem
+                    met={reqsClave.upper}
+                    text={t("profile_edit_req_upper", "Una mayúscula")}
+                  />
+                  <ReqItem
+                    met={reqsClave.number}
+                    text={t("profile_edit_req_num", "Un número")}
+                  />
+                  <ReqItem
+                    met={reqsClave.symbol}
+                    text={t("profile_edit_req_sym", "Un símbolo (por ejemplo ! ? # $)")}
+                  />
+                  {!reqsClave.maximo && (
+                    <ReqItem
+                      met={false}
+                      text={t("profile_edit_req_max", {
+                        defaultValue: "Máximo {{n}} caracteres",
+                        n: CLAVE_MAX_BYTES,
+                      })}
+                    />
+                  )}
                 </div>
               </div>
               <PassInput
-                placeholder={t("profile_edit_placeholder_confirm")}
+                placeholder={t("profile_edit_placeholder_confirm", "Repita la contraseña nueva")}
                 show={showConfirm}
                 setShow={setShowConfirm}
                 value={formValues.confirmPass}
@@ -644,41 +799,46 @@ function ProfilePage() {
             <div className="space-y-4">
               <input
                 type="text"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={USUARIO_MAX}
+                aria-invalid={usernameExists}
                 className={`w-full p-4 rounded-2xl border-2 transition-all outline-none ${usernameExists ? "border-orange-400 bg-orange-50 text-jw-navy" : "border-jw-blue bg-white text-jw-navy"}`}
-                placeholder={t("profile_edit_placeholder_user")}
+                placeholder={t("profile_edit_placeholder_user", "Nuevo usuario")}
                 value={formValues.newValue}
                 onChange={(e) => {
                   setFormValues({ ...formValues, newValue: e.target.value });
-                  validateRequirements(e.target.value);
+                  setUsernameExists(false);
                 }}
               />
-              <div className="grid grid-cols-2 gap-3 p-4 bg-white rounded-2xl border border-gray-100 shadow-sm">
-                <ReqItem met={reqs.length} text={t("profile_edit_req_len")} />
-                <ReqItem met={reqs.upper} text={t("profile_edit_req_upper")} />
-                <ReqItem met={reqs.number} text={t("profile_edit_req_num")} />
-                <ReqItem met={reqs.symbol} text={t("profile_edit_req_sym")} />
+              <p className="text-xs text-jw-texto-suave text-start">
+                {t(
+                  "profile_edit_usuario_guia",
+                  "Con este usuario ingresa al sitio. Se guarda en minúsculas.",
+                )}
+              </p>
+              <div className={GUIA_CLASE}>
+                <ReqItem
+                  met={reqsUsuario.largo}
+                  text={t("profile_edit_req_usuario_largo", {
+                    defaultValue: "Entre {{min}} y {{max}} caracteres",
+                    min: USUARIO_MIN,
+                    max: USUARIO_MAX,
+                  })}
+                />
+                <ReqItem
+                  met={reqsUsuario.sinEspacios}
+                  text={t("profile_edit_req_usuario_espacios", "Sin espacios")}
+                />
               </div>
               {usernameExists && (
-                <div className="bg-orange-100 p-4 rounded-2xl border border-orange-200">
-                  <p className="text-orange-800 text-[11px] font-bold mb-3 flex items-center gap-2">
-                    <AlertCircle size={14} /> {t("profile_edit_suggestions")}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {suggestions.map((s, i) => (
-                      <button
-                        key={i}
-                        onClick={() => {
-                          setFormValues({ ...formValues, newValue: s });
-                          validateRequirements(s);
-                          setUsernameExists(false);
-                        }}
-                        className="bg-white text-orange-600 px-3 py-1.5 rounded-full text-xs font-bold border border-orange-300"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <Aviso tono="aviso">
+                  {t(
+                    "profile_edit_usuario_en_uso",
+                    "Ese usuario ya está en uso. Pruebe con otro, por ejemplo agregando un número.",
+                  )}
+                </Aviso>
               )}
             </div>
           ) : (
@@ -705,7 +865,7 @@ function ProfilePage() {
               }
               className="flex-1 bg-jw-blue text-white p-3 rounded-xl font-bold text-xs uppercase hover:bg-jw-navy transition-all duration-300 hover:scale-105 active:scale-95 shadow-md"
             >
-              {t("profile_edit_btn_confirm")}
+              {t("profile_edit_btn_confirm", "Guardar cambio")}
             </button>
             <button
               onClick={() => {
@@ -714,7 +874,7 @@ function ProfilePage() {
               }}
               className="p-3 text-gray-400 text-xs font-bold uppercase transition-all duration-300 hover:scale-105 active:scale-95 hover:text-jw-navy"
             >
-              {t("profile_edit_btn_cancel")}
+              {t("profile_edit_btn_cancel", "Cancelar")}
             </button>
           </div>
         </div>
@@ -727,19 +887,13 @@ function ProfilePage() {
       {/* BLOQUE SEO: Control de cabeceras para buscadores e IA */}
       <Helmet>
         <html lang={i18n.language} /> {/* CRÍTICO PARA SEO 2026 */}
-        <title>{t("profile_title")} | Gestión Local Teocrática</title>
+        <title>{t("profile_title", "Mi perfil")} | Gestión Local Teocrática</title>
         <meta
           name="description"
           content="Panel de administración de cuenta, seguridad digital y perfil institucional."
         />
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-
-      {toast && (
-        <div className="fixed top-20 inset-inline-start-1/2 -translate-x-1/2 z-[200] bg-jw-blue text-white px-6 sm:px-8 py-3 rounded-full shadow-2xl animate-bounce text-[12px] sm:text-sm font-bold uppercase whitespace-nowrap">
-          {t("profile_toast_sent")}
-        </div>
-      )}
 
       <Modal
         isOpen={modal.show}
@@ -750,85 +904,13 @@ function ProfilePage() {
         onClose={() => setModal({ ...modal, show: false })}
       />
 
-      {/* VENTANA DE SEGURIDAD (MFA) */}
-      {editingField && verificationStep < 4 && (
-        <div className="fixed inset-0 z-[150] flex items-center justify-center bg-jw-navy/40 backdrop-blur-md p-4 animate-in fade-in duration-300">
-          <div className="bg-white rounded-[2.5rem] shadow-2xl max-w-[360px] w-full overflow-hidden border border-jw-border/50 animate-in zoom-in-95 duration-300">
-            <div className="pt-8 pb-4 text-center">
-              <div className="w-14 h-14 bg-jw-body rounded-2xl flex items-center justify-center mx-auto mb-4 border border-jw-border shadow-sm">
-                <Lock className="w-6 h-6 text-jw-blue" />
-              </div>
-              <h3 className="text-base sm:text-sm font-black italic tracking-[0.2em] uppercase text-jw-navy">
-                {t("profile_verify_title")}
-              </h3>
-            </div>
-
-            <div className="px-8 sm:px-10 pb-10 text-center">
-              {verificationStep === 2 ? (
-                <div className="space-y-6">
-                  <p className="text-sm sm:text-[15px] text-gray-400 font-medium leading-relaxed italic">
-                    {t("profile_verify_send_note")}
-                    <br />
-                    <span className="text-jw-blue font-black not-italic text-base sm:text-xs">
-                      {maskEmail(user?.email)}
-                    </span>
-                  </p>
-                  <button
-                    onClick={handleSendCode}
-                    disabled={loading}
-                    className="w-full bg-jw-blue text-white py-3.5 rounded-xl font-bold uppercase text-xs sm:text-[13px] tracking-widest hover:bg-jw-navy transition-all shadow-lg shadow-blue-100"
-                  >
-                    {t("profile_verify_btn_pin")}
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-8">
-                  <div>
-                    <p className="text-xs sm:text-[13px] text-gray-400 font-black uppercase tracking-widest mb-4">
-                      {t("profile_verify_enter_code")}
-                    </p>
-                    <input
-                      type="text"
-                      maxLength="6"
-                      value={pin}
-                      className="w-full text-center text-3xl sm:text-3xl tracking-[0.4em] font-medium py-3 bg-jw-body rounded-2xl border-2 border-jw-border focus:border-jw-blue outline-none text-jw-navy transition-all"
-                      onChange={(e) =>
-                        setPin(e.target.value.replace(/\D/g, ""))
-                      }
-                    />
-                  </div>
-                  <button
-                    onClick={handleVerifyCode}
-                    disabled={loading || pin.length < 6}
-                    className="w-full bg-green-600 text-white py-3.5 rounded-xl font-bold uppercase text-xs sm:text-[13px] tracking-widest hover:bg-green-700 transition-all shadow-lg shadow-green-100"
-                  >
-                    {loading
-                      ? t("profile_verify_status_verifying")
-                      : t("profile_verify_btn_now")}
-                  </button>
-                </div>
-              )}
-              <button
-                onClick={() => {
-                  setEditingField(null);
-                  setVerificationStep(0);
-                }}
-                className="mt-6 text-gray-600 hover:text-red-400 text-[13px] sm:text-[13px] font-black uppercase tracking-widest transition-colors"
-              >
-                {t("profile_verify_cancel")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* PANEL DE CONTROL CENTRAL */}
       <div className="max-w-4xl mx-auto space-y-6">
         {/* SECCIÓN 1: ADMINISTRACIÓN - DATOS DE ACCESO */}
         <section className="bg-white rounded-xl shadow-sm border border-jw-border overflow-hidden">
           <div className="p-5 bg-jw-navy text-white border-b-4 border-jw-blue">
             <h2 className="text-lg font-light italic flex items-center gap-3">
-              <Shield className="w-9 h-9 text-slate-400" /> {t("profile_title")}
+              <Shield className="w-9 h-9 text-slate-400" /> {t("profile_title", "Mi perfil")}
             </h2>
           </div>
           <div className="p-8 space-y-6 text-sm">
@@ -839,7 +921,7 @@ function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-[11px] font-bold text-gray-700 uppercase">
-                    {t("profile_personal_id")}
+                    {t("profile_personal_id", "ID personal")}
                   </p>
                   <p className="text-base text-jw-navy font-mono">
                     #{user?.persona_id}
@@ -854,7 +936,7 @@ function ProfilePage() {
                 </div>
                 <div>
                   <p className="text-[11px] font-bold text-gray-700 uppercase">
-                    {t("profile_active_user")}
+                    {t("profile_active_user", "Usuario activo")}
                   </p>
                   <p className="text-base text-jw-navy font-medium">
                     @{user?.username}
@@ -864,8 +946,8 @@ function ProfilePage() {
             </div>
             <div className="group">
               <EditableRow
-                label={t("profile_user_label")}
-                value={t("profile_change_alias")}
+                label={t("profile_user_label", "Usuario")}
+                value={t("profile_change_alias", "Cambiar usuario")}
                 icon={<UserCircle size={25} />}
                 onEdit={() => handleEditClick("username")}
               />
@@ -875,7 +957,7 @@ function ProfilePage() {
             </div>
             <div className="group">
               <EditableRow
-                label={t("profile_email_label")}
+                label={t("profile_email_label", "Correo electrónico")}
                 value={user?.email}
                 icon={<Mail size={25} />}
                 onEdit={() => handleEditClick("email")}
@@ -886,8 +968,8 @@ function ProfilePage() {
             </div>
             <div className="group">
               <EditableRow
-                label={t("profile_phone_label")}
-                value={user?.contacto || t("profile_not_loaded")}
+                label={t("profile_phone_label", "Teléfono")}
+                value={user?.contacto || t("profile_not_loaded", "Sin teléfono cargado")}
                 icon={<Phone size={25} />}
                 onEdit={() => handleEditClick("contacto")}
               />
@@ -897,7 +979,7 @@ function ProfilePage() {
             </div>
             <div className="group">
               <EditableRow
-                label={t("profile_password_label")}
+                label={t("profile_password_label", "Contraseña")}
                 value="••••••••••••"
                 icon={<Key size={25} />}
                 onEdit={() => handleEditClick("password")}
@@ -919,10 +1001,10 @@ function ProfilePage() {
               <div className="text-start flex-1">
                 <h3 className="text-jw-navy font-medium flex items-center gap-2 leading-tight text-base sm:text-lg">
                   <FileText className="w-5 h-5 text-jw-blue" />{" "}
-                  {t("profile_sec_title")}
+                  {t("profile_sec_title", "Guía de seguridad digital")}
                 </h3>
                 <p className="text-[11px] text-gray-400 mt-1 uppercase tracking-widest font-medium italic">
-                  {t("profile_sec_last_review")} {seguridadDate}
+                  {t("profile_sec_last_review", "Última revisión:")} {seguridadDate}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -930,13 +1012,13 @@ function ProfilePage() {
                   onClick={() => navigate("/seguridad-tips")}
                   className="bg-jw-blue text-white px-6 py-2.5 rounded-lg text-xs font-bold flex items-center gap-2 transition-all duration-300 hover:scale-105 active:scale-95 shadow-md uppercase"
                 >
-                  {t("profile_sec_btn_tips")} <ArrowRight className="w-4 h-4" />
+                  {t("profile_sec_btn_tips", "Ver consejos")} <ArrowRight className="w-4 h-4" />
                 </button>
                 {user?.es_admin_local && (
                   <button
                     onClick={() => setShowAdminBroadcast(!showAdminBroadcast)}
                     className={`p-2.5 rounded-lg transition-all duration-300 hover:scale-110 active:scale-90 ${showAdminBroadcast ? "bg-amber-100 text-amber-600 rotate-180" : "bg-gray-100 text-gray-400"}`}
-                    title={t("profile_sec_admin_broadcast")}
+                    title={t("profile_sec_admin_broadcast", "Novedad de seguridad")}
                   >
                     <ChevronDown size={20} />
                   </button>
@@ -951,17 +1033,17 @@ function ProfilePage() {
                   </div>
                   <div>
                     <h3 className="text-amber-900 font-black text-sm uppercase tracking-tighter">
-                      {t("profile_sec_admin_broadcast")}
+                      {t("profile_sec_admin_broadcast", "Novedad de seguridad")}
                     </h3>
                     <p className="text-[10px] text-amber-600 font-bold uppercase italic tracking-widest leading-none">
-                      {t("profile_sec_admin_only")}
+                      {t("profile_sec_admin_only", "Solo administradores")}
                     </p>
                   </div>
                 </div>
                 <div className="space-y-6">
                   <div>
                     <label className="text-[10px] font-black text-amber-700 uppercase ms-2 mb-1 block">
-                      {t("profile_sec_admin_label_title")}
+                      {t("profile_sec_admin_label_title", "Título")}
                     </label>
                     <input
                       type="text"
@@ -978,7 +1060,7 @@ function ProfilePage() {
                   </div>
                   <div>
                     <label className="text-[10px] font-black text-amber-700 uppercase ms-2 mb-1 block">
-                      {t("profile_sec_admin_label_html")}
+                      {t("profile_sec_admin_label_html", "Descripción completa")}
                     </label>
                     <textarea
                       className="w-full p-6 rounded-3xl border border-amber-200 text-sm outline-none focus:ring-2 focus:ring-amber-400 bg-white font-light min-h-[250px]"
@@ -1002,7 +1084,7 @@ function ProfilePage() {
                     ) : (
                       <Mail size={20} />
                     )}{" "}
-                    {t("profile_sec_admin_btn_publish")}
+                    {t("profile_sec_admin_btn_publish", "Publicar novedad")}
                   </button>
                 </div>
               </div>
@@ -1015,7 +1097,7 @@ function ProfilePage() {
           <div className="p-5 bg-jw-navy text-white border-b-3 border-jw-blue flex justify-between items-center">
             <h2 className="text-lg font-normal italic flex items-center gap-3 text-start">
               <UserRoundPlus className="w-9 h-9 text-slate-400" />{" "}
-              {t("profile_avatar_title")}
+              {t("profile_avatar_title", "Elegir avatar")}
             </h2>
             <button
               onClick={() => setShowGallery(!showGallery)}
@@ -1040,20 +1122,20 @@ function ProfilePage() {
                   <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                     <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-2 mb-1 mt-4">
                       <span className="text-[12px] sm:text-[19px] tracking-[0.2em] uppercase text-jw-navy/70 font-normal border-b sm:border-b-0 sm:border-s border-jw-navy/10 pb-2 sm:pb-0 sm:ps-6 leading-none text-center">
-                        {t("profile_avatar_subtitle")}
+                        {t("profile_avatar_subtitle", "Elija un estilo")}
                       </span>
                       <div className="flex gap-2 sm:gap-3">
                         <button
                           onClick={() => setAvatarGender("male")}
                           className={`px-4 sm:px-6 py-2 rounded-full text-[12px] sm:text-[15px] tracking-[0.15em] transition-all duration-150 border-2 ${avatarGender === "male" ? "bg-jw-navy border-jw-navy text-white" : "bg-white border-slate-300"}`}
                         >
-                          {t("profile_avatar_male")}
+                          {t("profile_avatar_male", "Masculino")}
                         </button>
                         <button
                           onClick={() => setAvatarGender("female")}
                           className={`px-4 sm:px-6 py-2 rounded-full text-[12px] sm:text-[15px] tracking-[0.15em] transition-all duration-150 border-2 ${avatarGender === "female" ? "bg-jw-navy border-jw-navy text-white" : "bg-white border-slate-300"}`}
                         >
-                          {t("profile_avatar_female")}
+                          {t("profile_avatar_female", "Femenino")}
                         </button>
                       </div>
                     </div>
@@ -1141,12 +1223,12 @@ function ProfilePage() {
                                     size={32}
                                   />
                                   <span className="text-white text-[10px] font-black uppercase tracking-widest bg-jw-blue px-4 py-1.5 rounded-full">
-                                    {t("profile_avatar_btn_set")}
+                                    {t("profile_avatar_btn_set", "Usar este")}
                                   </span>
                                 </button>
                               </div>
                               <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest italic">
-                                {t("profile_avatar_inst")} {index}
+                                {t("profile_avatar_inst", "Avatar")} {index}
                               </p>
                             </div>
                           );
@@ -1198,7 +1280,7 @@ function ProfilePage() {
           <div className="p-5 bg-jw-navy text-white border-b-4 border-jw-blue text-start">
             <h2 className="text-lg font-light italic flex items-center gap-3">
               <User className="w-9 h-9 text-slate-400" />{" "}
-              {t("profile_pub_title")}
+              {t("profile_pub_title", "Mis datos")}
             </h2>
           </div>
           <div className="p-8 flex flex-col md:flex-row gap-10 items-center md:items-start text-start">
@@ -1239,7 +1321,7 @@ function ProfilePage() {
             <div className="flex-1 space-y-6 pt-4 w-full">
               <div>
                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">
-                  {t("profile_pub_name")}
+                  {t("profile_pub_name", "Nombre")}
                 </label>
                 <p className="text-2xl font-medium leading-tight">
                   {user?.nombre_completo}
@@ -1247,7 +1329,7 @@ function ProfilePage() {
               </div>
               <div>
                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-jw-blue italic">
-                  {t("profile_pub_cong")}
+                  {t("profile_pub_cong", "Congregación")}
                 </label>
                 <p className="text-lg font-medium text-gray-700 leading-tight mb-4">
                   {user?.congregacion_nombre}{" "}
@@ -1259,32 +1341,32 @@ function ProfilePage() {
                   <AddressLine
                     icon={<MapPin />}
                     value={user?.direccion}
-                    label={t("profile_pub_label_street")}
+                    label={t("profile_pub_label_street", "Calle")}
                   />
                   <AddressLine
                     icon={<Building2 />}
                     value={user?.ciudad}
-                    label={t("profile_pub_label_locality")}
+                    label={t("profile_pub_label_locality", "Localidad")}
                   />
                   <AddressLine
                     icon={<Map />}
                     value={user?.partido}
-                    label={t("profile_pub_label_city")}
+                    label={t("profile_pub_label_city", "Ciudad")}
                   />
                   <AddressLine
                     icon={<Landmark />}
                     value={user?.provincia}
-                    label={t("profile_pub_label_province")}
+                    label={t("profile_pub_label_province", "Provincia")}
                   />
                   <AddressLine
                     icon={<Globe2 />}
                     value={user?.pais}
-                    label={t("profile_pub_label_country")}
+                    label={t("profile_pub_label_country", "País")}
                   />
                   <AddressLine
                     icon={<Globe />}
                     value={user?.region}
-                    label={t("profile_pub_label_region")}
+                    label={t("profile_pub_label_region", "Región")}
                   />
                 </div>
               </div>
@@ -1292,21 +1374,21 @@ function ProfilePage() {
                 <HelpCircle className="w-6 h-6 text-jw-blue mt-1" />
                 <div className="text-[13px] text-gray-600 leading-relaxed italic">
                   <p className="font-bold not-italic text-jw-navy mb-1 leading-tight text-sm">
-                    {t("profile_pub_help_title")}
+                    {t("profile_pub_help_title", "¿Algún dato no es correcto?")}
                   </p>
-                  {t("profile_pub_help_text")}{" "}
+                  {t("profile_pub_help_text", "Estos datos los modifican los encargados. Consulte con el")}{" "}
                   <span className="text-jw-blue font-medium not-italic">
-                    {t("profile_pub_help_coord")}
+                    {t("profile_pub_help_coord", "coordinador")}
                   </span>
                   ,{" "}
                   <span className="text-jw-blue font-medium not-italic">
-                    {t("profile_pub_help_sec")}
+                    {t("profile_pub_help_sec", "secretario")}
                   </span>{" "}
-                  {t("profile_pub_help_or") || "o"}{" "}
+                  {t("profile_pub_help_or", "o")}{" "}
                   <span className="text-jw-blue font-medium not-italic">
-                    {t("profile_pub_help_service")}
+                    {t("profile_pub_help_service", "encargado de servicio")}
                   </span>{" "}
-                  {t("profile_pub_help_suffix")}
+                  {t("profile_pub_help_suffix", "de su congregación.")}
                 </div>
               </div>
             </div>
