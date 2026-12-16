@@ -24,6 +24,12 @@
  *    demasiados intentos, 409 usuario en uso, etc.).
  *  - Se dejó de pedir /api/check-username (esa ruta ya no existe) y de enviar
  *    persona_id y usuario_id (el backend toma la persona de la sesión).
+ *
+ * CAMBIOS (seguridad, 16/12):
+ *  - Cambiar usuario, correo o teléfono pide la contraseña actual.
+ *  - La guía del usuario usa las mismas reglas que el backend.
+ *  - "Guardar cambio" y "Cancelar" usan Boton y GrupoBotones.
+ *
  * 4. UX ADAPTATIVA: Uso de Propiedades Lógicas de CSS (Logical Properties) para auto-espejado de interfaz.
  */
 
@@ -75,6 +81,8 @@ import Modal from "../components/Modal"; // Ventanas emergentes de aviso
 import Boton from "../components/ui/Boton";
 import TituloSeccion from "../components/ui/TituloSeccion";
 import Aviso from "../components/ui/Aviso";
+import GrupoBotones from "../components/ui/GrupoBotones";
+import { CampoClave } from "../components/ui/Campo";
 
 // ==========================================================
 // --- COMPONENTES AUXILIARES (PIEZAS PEQUEÑAS DE LA WEB) ---
@@ -136,14 +144,15 @@ const claveFuerte = (clave, minimo) => {
   return r.length && r.upper && r.number && r.symbol && r.maximo;
 };
 
-// Qué requisitos cumple un usuario: largo (el backend cuenta bytes) y sin
-// espacios ni caracteres de control (el login los rechaza).
+// Qué requisitos cumple un usuario (iguales a los del backend): largo en
+// caracteres, sin espacios ni caracteres invisibles, y sin < ni >.
 function evaluarUsuario(valor) {
   const v = String(valor ?? "").trim();
-  const bytes = largoEnBytes(v);
+  const largo = [...v].length;
   return {
-    largo: bytes >= USUARIO_MIN && bytes <= USUARIO_MAX,
+    largo: largo >= USUARIO_MIN && largo <= USUARIO_MAX,
     sinEspacios: v.length > 0 && !/[\s\p{C}]/u.test(v),
+    sinSignos: !/[<>]/.test(v),
   };
 }
 
@@ -424,6 +433,15 @@ function ProfilePage() {
 
   // Texto del error al guardar, según lo que respondió el backend
   const mensajeDeErrorGuardado = (status, textoServidor) => {
+    if (status === 403) {
+      return t("profile_error_pass", "La contraseña actual no es correcta.");
+    }
+    if (status === 503) {
+      return t(
+        "profile_error_verificacion",
+        "No se pudo verificar su contraseña. Intente de nuevo en unos instantes.",
+      );
+    }
     if (status === 429) {
       return t(
         "profile_error_intentos",
@@ -431,7 +449,6 @@ function ProfilePage() {
       );
     }
     if (editingField === "password") {
-      if (status === 403) return t("profile_error_pass", "La contraseña actual no es correcta.");
       if (status === 400) {
         return textoServidor
           ? textoServidor.charAt(0).toUpperCase() + textoServidor.slice(1)
@@ -548,6 +565,7 @@ function ProfilePage() {
         await axios.post("/api/update-profile", {
           campo: editingField,
           valor: cleanValue,
+          current_password: formValues.currentPass,
         });
       }
       // La contraseña nunca se guarda en el estado del usuario
@@ -593,14 +611,14 @@ function ProfilePage() {
         message,
       });
 
+    // Sin la actual no se envía: cada intento fallido cuenta (5 en 15 minutos)
+    if (!formValues.currentPass) {
+      mostrarError(
+        t("profile_error_current_vacia", "Escriba su contraseña actual."),
+      );
+      return;
+    }
     if (editingField === "password") {
-      // Sin la actual no se envía: cada intento fallido cuenta (5 en 15 minutos)
-      if (!formValues.currentPass) {
-        mostrarError(
-          t("profile_error_current_vacia", "Escriba su contraseña actual."),
-        );
-        return;
-      }
       if (!claveFuerte(formValues.newValue, claveMinima)) {
         mostrarError(
           t("profile_error_clave_min", {
@@ -627,7 +645,7 @@ function ProfilePage() {
     }
     if (editingField === "username") {
       const u = evaluarUsuario(formValues.newValue);
-      if (!u.largo || !u.sinEspacios) {
+      if (!u.largo || !u.sinEspacios || !u.sinSignos) {
         mostrarError(
           t("profile_error_usuario", {
             defaultValue:
@@ -831,6 +849,10 @@ function ProfilePage() {
                   met={reqsUsuario.sinEspacios}
                   text={t("profile_edit_req_usuario_espacios", "Sin espacios")}
                 />
+                <ReqItem
+                  met={reqsUsuario.sinSignos}
+                  text={t("profile_edit_req_usuario_signos", "Sin los signos < ni >")}
+                />
               </div>
               {usernameExists && (
                 <Aviso tono="aviso">
@@ -857,26 +879,41 @@ function ProfilePage() {
               }
             />
           )}
-          <div className="flex gap-2 pt-2">
-            <button
-              onClick={handleSaveClick}
-              disabled={
-                loading || (editingField === "username" && usernameExists)
+          {editingField !== "password" && (
+            <CampoClave
+              id="perfil-clave-actual"
+              label={t("profile_edit_placeholder_current", "Contraseña actual")}
+              ayuda={t(
+                "profile_edit_clave_actual_ayuda",
+                "Para proteger su cuenta, confirme que es usted.",
+              )}
+              autoComplete="current-password"
+              value={formValues.currentPass}
+              onChange={(e) =>
+                setFormValues({ ...formValues, currentPass: e.target.value })
               }
-              className="flex-1 bg-jw-blue text-white p-3 rounded-xl font-bold text-xs uppercase hover:bg-jw-navy transition-all duration-300 hover:scale-105 active:scale-95 shadow-md"
-            >
-              {t("profile_edit_btn_confirm", "Guardar cambio")}
-            </button>
-            <button
+            />
+          )}
+          <GrupoBotones className="pt-2">
+            <Boton
+              variante="suave"
+              disabled={loading}
               onClick={() => {
                 setEditingField(null);
                 setVerificationStep(0);
               }}
-              className="p-3 text-gray-400 text-xs font-bold uppercase transition-all duration-300 hover:scale-105 active:scale-95 hover:text-jw-navy"
             >
               {t("profile_edit_btn_cancel", "Cancelar")}
-            </button>
-          </div>
+            </Boton>
+            <Boton
+              onClick={handleSaveClick}
+              disabled={
+                loading || (editingField === "username" && usernameExists)
+              }
+            >
+              {t("profile_edit_btn_confirm", "Guardar cambio")}
+            </Boton>
+          </GrupoBotones>
         </div>
       </div>
     );
