@@ -9,6 +9,9 @@
  *
  * CAMBIOS (2026-12-11, S4b): GetPublicaciones responde error si falla la base y
  * admite ?limit= y ?offset=.
+ *
+ * CAMBIOS (seguridad, 16/12): update-profile exige current_password y responde
+ * 403, 429 o 503 según el caso.
  */
 
 package handlers
@@ -129,8 +132,9 @@ func UpdateProfileDataHandler(s *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 4096)
 		var req struct {
-			Campo string `json:"campo"`
-			Valor string `json:"valor"`
+			Campo           string `json:"campo"`
+			Valor           string `json:"valor"`
+			CurrentPassword string `json:"current_password"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "JSON inválido", http.StatusBadRequest)
@@ -140,12 +144,18 @@ func UpdateProfileDataHandler(s *service.Service) http.HandlerFunc {
 		// La persona sale del token, nunca del cuerpo de la petición
 		personaID := PersonaIDFromContext(r)
 
-		if err := s.UpdateProfile(personaID, req.Campo, req.Valor); err != nil {
+		if err := s.UpdateProfile(personaID, req.Campo, req.Valor, req.CurrentPassword); err != nil {
 			switch {
 			case errors.Is(err, service.ErrCampoInvalido), errors.Is(err, service.ErrValorInvalido):
 				http.Error(w, err.Error(), http.StatusBadRequest)
 			case errors.Is(err, service.ErrUsernameEnUso):
 				http.Error(w, err.Error(), http.StatusConflict)
+			case errors.Is(err, service.ErrClaveActualIncorrecta):
+				http.Error(w, "Contraseña actual incorrecta", http.StatusForbidden)
+			case errors.Is(err, service.ErrDemasiadosIntentos):
+				http.Error(w, err.Error(), http.StatusTooManyRequests)
+			case errors.Is(err, service.ErrVerificacionClave):
+				http.Error(w, err.Error(), http.StatusServiceUnavailable)
 			default:
 				log.Printf("❌ update-profile (persona %s, campo %s): %v", personaID, req.Campo, err)
 				http.Error(w, "No se pudo guardar", http.StatusInternalServerError)
@@ -309,6 +319,8 @@ func ChangePasswordHandler(s *service.Service) http.HandlerFunc {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 		case errors.Is(err, service.ErrDemasiadosIntentos):
 			http.Error(w, err.Error(), http.StatusTooManyRequests)
+		case errors.Is(err, service.ErrVerificacionClave):
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		default:
 			log.Printf("❌ cambio de contraseña (persona %s): %v", personaID, err)
 			http.Error(w, "No se pudo cambiar la contraseña", http.StatusInternalServerError)

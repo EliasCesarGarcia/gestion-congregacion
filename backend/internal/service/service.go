@@ -3,6 +3,14 @@
  * UBICACIÓN: internal/service/service.go
  * DESCRIPCIÓN: Capa de lógica de negocio. Orquesta la comunicación entre el
  * repositorio y servicios externos (Bcrypt, Resend, JWT).
+ *
+ * CAMBIOS (seguridad, 16/12):
+ *  - Cambiar usuario, correo o teléfono exige la contraseña actual, con el
+ *    mismo contador de fallos que el cambio de contraseña (5 en 15 minutos).
+ *    Sin Redis no se permite.
+ *  - El usuario se valida con la misma función que el login
+ *    (loginNormalizarUsuario); usuario y correo ya no pasan por bluemonday,
+ *    que alteraba caracteres (' y &) y dejaba datos imposibles de escribir.
  */
 
 package service
@@ -27,6 +35,7 @@ import (
 	"regexp"
 	"strconv"
 	"time"
+	"unicode"
 
 	"gestion-congregacion/backend/internal/auth"
 	"gestion-congregacion/backend/internal/models"
@@ -492,32 +501,31 @@ var camposPerfil = map[string]string{
 
 var contactoRe = regexp.MustCompile(`^[0-9]{8,20}$`)
 
-func (s *Service) UpdateProfile(personaID, campo, valor string) error {
+// UpdateProfile cambia un dato de la persona del token. Orden: formato del
+// valor, contraseña actual y recién después si el usuario está en uso (así
+// sin la contraseña no se puede averiguar qué usuarios existen).
+func (s *Service) UpdateProfile(personaID, campo, valor, claveActual string) error {
 	columna, ok := camposPerfil[campo]
 	if !ok {
 		return ErrCampoInvalido
 	}
 
-	// No confiamos en lo que envíe el cliente
-	p := bluemonday.StrictPolicy()
-	valor = strings.TrimSpace(p.Sanitize(valor))
+	// No confiamos en lo que envíe el cliente: cada campo tiene su validación.
+	// No se "limpia" el HTML porque cambiaría lo que la persona escribió.
+	valor = strings.TrimSpace(valor)
 	if valor == "" {
 		return ErrValorInvalido
 	}
 
 	switch campo {
 	case "username":
-		valor = strings.ToLower(valor)
-		if len(valor) < 3 || len(valor) > 40 || strings.ContainsAny(valor, " \t\r\n") {
+		// Mismas reglas que el login, y además sin caracteres invisibles ni < >.
+		usuario, ok := loginNormalizarUsuario(valor)
+		invisible := func(r rune) bool { return unicode.Is(unicode.C, r) }
+		if !ok || strings.ContainsAny(usuario, "<>") || strings.IndexFunc(usuario, invisible) >= 0 {
 			return ErrValorInvalido
 		}
-		ocupado, err := s.repo.UsernameTakenByOther(valor, personaID)
-		if err != nil {
-			return err
-		}
-		if ocupado {
-			return ErrUsernameEnUso
-		}
+		valor = usuario
 	case "email":
 		addr, err := mail.ParseAddress(valor)
 		if err != nil || addr.Address != valor || len(valor) > 254 {
@@ -527,6 +535,20 @@ func (s *Service) UpdateProfile(personaID, campo, valor string) error {
 	case "contacto":
 		if !contactoRe.MatchString(valor) {
 			return ErrValorInvalido
+		}
+	}
+
+	if err := s.verificarClaveActual(personaID, claveActual); err != nil {
+		return err
+	}
+
+	if campo == "username" {
+		ocupado, err := s.repo.UsernameTakenByOther(valor, personaID)
+		if err != nil {
+			return err
+		}
+		if ocupado {
+			return ErrUsernameEnUso
 		}
 	}
 
@@ -602,7 +624,43 @@ var (
 	ErrClaveActualIncorrecta = errors.New("la contraseña actual no es correcta")
 	ErrClaveDebil            = errors.New("la nueva contraseña no cumple los requisitos")
 	ErrDemasiadosIntentos    = errors.New("demasiados intentos, probá más tarde")
+	ErrVerificacionClave     = errors.New("no se pudo verificar la contraseña, reintente en unos instantes")
 )
+
+const (
+	claveActualMaxFallos = 5
+	claveActualVentana   = 15 * time.Minute
+)
+
+// verificarClaveActual compara la contraseña actual de la persona del token.
+// El intento se cuenta ANTES de comparar (así varios pedidos a la vez no
+// saltean el tope) y el contador se borra al acertar. Si Redis no responde,
+// no se verifica (falla cerrada).
+func (s *Service) verificarClaveActual(personaID, actual string) error {
+	if actual == "" {
+		return ErrClaveActualIncorrecta
+	}
+
+	key := "pwchange_fail:" + personaID
+	n, err := s.loginIncr(key, claveActualVentana)
+	if err != nil {
+		log.Printf("⚠️ verificación de clave: Redis no responde: %v", err)
+		return ErrVerificacionClave
+	}
+	if n > claveActualMaxFallos {
+		return ErrDemasiadosIntentos
+	}
+
+	hash, err := s.repo.GetPasswordHashByPersona(personaID)
+	if err != nil {
+		return err
+	}
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(actual)) != nil {
+		return ErrClaveActualIncorrecta
+	}
+	s.loginLimpiar(key)
+	return nil
+}
 
 // claveFuerte aplica la misma regla que el frontend (isPassStrong), más el
 // máximo de 72 bytes que admite bcrypt.
@@ -632,26 +690,10 @@ func (s *Service) ChangePassword(personaID, actual, nueva string) error {
 		return ErrClaveDebil
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-
-	// 2. Límite de intentos fallidos (5 en 15 minutos)
-	key := "pwchange_fail:" + personaID
-	if n, _ := s.rdb.Get(ctx, key).Int(); n >= 5 {
-		return ErrDemasiadosIntentos
-	}
-
-	// 3. Verificar la contraseña actual con bcrypt
-	hashActual, err := s.repo.GetPasswordHashByPersona(personaID)
-	if err != nil {
+	// 2 y 3. Contraseña actual, con límite de intentos fallidos
+	if err := s.verificarClaveActual(personaID, actual); err != nil {
 		return err
 	}
-	if bcrypt.CompareHashAndPassword([]byte(hashActual), []byte(actual)) != nil {
-		s.rdb.Incr(ctx, key)
-		s.rdb.Expire(ctx, key, 15*time.Minute)
-		return ErrClaveActualIncorrecta
-	}
-	s.rdb.Del(ctx, key)
 
 	// Cuentas con cargo y superadmins: 12 caracteres o más.
 	a, err := s.GetActor(personaID)
