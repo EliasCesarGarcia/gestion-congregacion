@@ -234,15 +234,24 @@ function SecurityTipsPage() {
         tags: [
           {
             label: t("security.tips.estafas.tags.prevention", "Prevención"),
-            info: t("security.tips.estafas.tags.prevention_info"),
+            info: t(
+              "security.tips.estafas.tags.prevention_info",
+              "Si te apuran para pedirte plata o datos sensibles: pará, pensá y verificá siempre.",
+            ),
           },
           {
             label: t("security.tips.estafas.tags.verification", "Verificación"),
-            info: t("security.tips.estafas.tags.verification_info"),
+            info: t(
+              "security.tips.estafas.tags.verification_info",
+              "Corta la comunicación y llama tú mismo a la persona por un medio que sepas que es seguro.",
+            ),
           },
           {
             label: t("security.tips.estafas.tags.deepfake", "Deepfake"),
-            info: t("security.tips.estafas.tags.deepfake_info"),
+            info: t(
+              "security.tips.estafas.tags.deepfake_info",
+              "Tecnología que clona identidades. No confíes solo en lo que ves o oyes a través de una pantalla.",
+            ),
           },
         ],
       },
@@ -257,15 +266,24 @@ function SecurityTipsPage() {
         tags: [
           {
             label: t("security.tips.physical.tags.biometry", "Biometría"),
-            info: t("security.tips.physical.tags.biometry_info"),
+            info: t(
+              "security.tips.physical.tags.biometry_info",
+              "Configura FaceID o Huella. Es mucho más seguro que un patrón que alguien pueda espiar sobre tu hombro.",
+            ),
           },
           {
             label: t("security.tips.physical.tags.updates", "Actualizaciones"),
-            info: t("security.tips.physical.tags.updates_info"),
+            info: t(
+              "security.tips.physical.tags.updates_info",
+              "No ignores los mensajes de 'Nueva versión'; suelen cerrar agujeros de seguridad críticos descubiertos recientemente.",
+            ),
           },
           {
             label: t("security.tips.physical.tags.encryption", "Cifrado"),
-            info: t("security.tips.physical.tags.encryption_info"),
+            info: t(
+              "security.tips.physical.tags.encryption_info",
+              "Asegúrate de que el cifrado de disco esté activo para proteger tus archivos y fotos ante posibles robos físicos.",
+            ),
           },
         ],
       },
@@ -275,20 +293,29 @@ function SecurityTipsPage() {
         title: t("security.tips.keys.title", "3. Claves de Impacto"),
         description: t(
           "security.tips.keys.desc",
-          "Evita usar datos obvios. La mayoría de los ataques ocurren por contraseñas débiles o repetidas.",
+          "Evita usar datos obvios. La mayoría de los ataques ocurren por contraseñas débiles o repetidas en varios sitios.",
         ),
         tags: [
           {
             label: t("security.tips.keys.tags.2fa", "2FA"),
-            info: t("security.tips.keys.tags.2fa_info"),
+            info: t(
+              "security.tips.keys.tags.2fa_info",
+              "Activa la verificación en dos pasos en todas tus cuentas. Es el segundo muro de blindaje más importante.",
+            ),
           },
           {
             label: t("security.tips.keys.tags.robustness", "Robustez"),
-            info: t("security.tips.keys.tags.robustness_info"),
+            info: t(
+              "security.tips.keys.tags.robustness_info",
+              "Usa frases largas en lugar de palabras. Ejemplo: 'Ciel0-Azul-2026!' es exponencialmente mejor que 'pedro123'.",
+            ),
           },
           {
-            label: t("security.tips.keys.tags.passphrases", "Passphrases"),
-            info: t("security.tips.keys.tags.passphrases_info"),
+            label: t("security.tips.keys.tags.passphrases", "Contraseñas"),
+            info: t(
+              "security.tips.keys.tags.passphrases_info",
+              "Las frases largas son casi imposibles de descifrar para las computadoras de los atacantes actuales.",
+            ),
           },
         ],
       },
@@ -298,20 +325,29 @@ function SecurityTipsPage() {
         title: t("security.tips.phishing.title", "4. Detectando el Anzuelo"),
         description: t(
           "security.tips.phishing.desc",
-          "Los criminales fingen ser soporte técnico o bancos para robar tus datos mediante el miedo o la urgencia.",
+          "Los criminales fingen ser soporte técnico o bancos para robar tus datos mediante el miedo o la urgencia excesiva.",
         ),
         tags: [
           {
             label: t("security.tips.phishing.tags.urgency", "Urgencia"),
-            info: t("security.tips.phishing.tags.urgency_info"),
+            info: t(
+              "security.tips.phishing.tags.urgency_info",
+              "Si el mensaje dice 'Tu cuenta se cerrará en 1 hora si no haces clic', es casi seguro que es una estafa.",
+            ),
           },
           {
             label: t("security.tips.phishing.tags.links", "Enlaces"),
-            info: t("security.tips.phishing.tags.links_info"),
+            info: t(
+              "security.tips.phishing.tags.links_info",
+              "Revisa bien la dirección URL. Los estafadores suelen usar nombres similares como 'g00gle.net' en lugar de 'google.com'.",
+            ),
           },
           {
             label: t("security.tips.phishing.tags.files", "Archivos"),
-            info: t("security.tips.phishing.tags.files_info"),
+            info: t(
+              "security.tips.phishing.tags.files_info",
+              "Nunca abras archivos adjuntos inesperados, especialmente si tienen extensiones como .ZIP, .EXE o .BAT.",
+            ),
           },
         ],
       },
@@ -321,20 +357,29 @@ function SecurityTipsPage() {
         title: t("security.tips.family.title", "5. Legado de los Hijos"),
         description: t(
           "security.tips.family.desc",
-          "Los niños no tienen malicia para detectar trampas. Enséñales que lo que se sube a internet, se queda ahí.",
+          "Los niños no tienen malicia para detectar trampas. Enséñales que lo que se sube a internet, permanece ahí para siempre.",
         ),
         tags: [
           {
             label: t("security.tips.family.tags.identity", "Identidad"),
-            info: t("security.tips.family.tags.identity_info"),
+            info: t(
+              "security.tips.family.tags.identity_info",
+              "Evita revelar datos sensibles en fotos públicas, como uniformes escolares, logos de empresas o ubicaciones en tiempo real.",
+            ),
           },
           {
             label: t("security.tips.family.tags.strangers", "Extraños"),
-            info: t("security.tips.family.tags.strangers_info"),
+            info: t(
+              "security.tips.family.tags.strangers_info",
+              "Regla de oro para menores: 'Si no lo conoces físicamente en persona, no es un amigo real'.",
+            ),
           },
           {
             label: t("security.tips.family.tags.privacy", "Privacidad"),
-            info: t("security.tips.family.tags.privacy_info"),
+            info: t(
+              "security.tips.family.tags.privacy_info",
+              "Revisa periódicamente los ajustes de privacidad de las redes sociales y dispositivos de los miembros de tu familia.",
+            ),
           },
         ],
       },
@@ -344,20 +389,29 @@ function SecurityTipsPage() {
         title: t("security.tips.backup.title", "6. Supervivencia de Datos"),
         description: t(
           "security.tips.backup.desc",
-          "Un virus puede bloquear tus archivos. La única copia segura es la que está físicamente desconectada.",
+          "Un virus puede bloquear o borrar tus archivos. La única copia realmente segura es la que está físicamente desconectada.",
         ),
         tags: [
           {
             label: t("security.tips.backup.tags.frequency", "Frecuencia"),
-            info: t("security.tips.backup.tags.frequency_info"),
+            info: t(
+              "security.tips.backup.tags.frequency_info",
+              "Realiza respaldos de seguridad al menos una vez al mes de tus fotos y documentos más valiosos.",
+            ),
           },
           {
             label: t("security.tips.backup.tags.disconnection", "Desconexión"),
-            info: t("security.tips.backup.tags.disconnection_info"),
+            info: t(
+              "security.tips.backup.tags.disconnection_info",
+              "Copia tus archivos a un disco externo y, lo más importante, desconéctalo físicamente del equipo al terminar.",
+            ),
           },
           {
             label: t("security.tips.backup.tags.cloud", "Nube"),
-            info: t("security.tips.backup.tags.cloud_info"),
+            info: t(
+              "security.tips.backup.tags.cloud_info",
+              "Usa servicios de almacenamiento en la nube con cifrado, pero nunca dependas únicamente de ellos como copia única.",
+            ),
           },
         ],
       },
@@ -368,7 +422,10 @@ function SecurityTipsPage() {
   return (
     <div className="min-h-screen bg-transparent pb-20 overflow-x-hidden relative">
       <Helmet>
-        <title>{t("security.seo.title", "Consejos de Seguridad")}</title>
+        <title>{t(
+          "security.seo.title",
+          "Consejos de Seguridad | Gestión Local",
+        )}</title>
       </Helmet>
 
       {/* HEADER INDUSTRIAL */}
@@ -446,7 +503,7 @@ function SecurityTipsPage() {
               <h2 className="text-2xl sm:text-4xl font-medium text-jw-navy uppercase tracking-tighter leading-none">
                 {t("security.hero_title", "Tu integridad es")} <br />
                 <span className="text-jw-accent">
-                  {t("security.hero_highlight", "nuestra prioridad")}
+                  {t("security.hero_highlight", "nuestra prioridad.")}
                 </span>
               </h2>
               <p className="text-xs sm:text-sm text-jw-text-main font-bold uppercase tracking-widest leading-relaxed max-w-xl">
