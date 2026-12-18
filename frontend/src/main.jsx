@@ -11,6 +11,11 @@
  * - HelmetProvider: Gestión de metadatos dinámicos para SEO 2026.
  * - AppProvider: Manejo del estado global y Adaptive UI.
  * - BrowserRouter: Motor de navegación SPA (Single Page Application).
+ *
+ * CAMBIOS (2026-12-18): en el sitio publicado el navegador ya no llama directo
+ * a Render: usa rutas relativas (/api/...) y Vercel las reenvía al backend
+ * (regla en vercel.json). Así las cookies de sesión son del mismo sitio y no
+ * las bloquean las ventanas de incógnito ni Safari.
  */
 
 import React from "react";
@@ -30,9 +35,9 @@ import "./i18n";
 // ==========================================================
 const isLocal = window.location.hostname === "localhost";
 
-axios.defaults.baseURL = isLocal
-  ? "http://localhost:8080"
-  : "https://gestion-teocratica-backend.onrender.com";
+// Local: directo al backend (mismo sitio, localhost).
+// Publicado: vacío = mismo origen; Vercel reenvía /api/* a Render.
+axios.defaults.baseURL = isLocal ? "http://localhost:8080" : "";
 
 // Esta línea es la más importante. 
 // Permite que Axios incluya las cookies en cada petición automáticamente.
@@ -74,7 +79,7 @@ axios.interceptors.response.use(
 );
 
 // ELIMINADO: Ya no hidratamos el Authorization Header porque usamos Cookies HttpOnly.
-console.log("🚀 Conectado al servidor con Cookies Seguras:", axios.defaults.baseURL);
+console.log("🚀 Conectado al servidor con Cookies Seguras:", axios.defaults.baseURL || "(mismo sitio)");
 
 
 // ==========================================================
