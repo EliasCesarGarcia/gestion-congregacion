@@ -30,6 +30,17 @@
  *  - La guía del usuario usa las mismas reglas que el backend.
  *  - "Guardar cambio" y "Cancelar" usan Boton y GrupoBotones.
  *
+ * CAMBIOS (seguridad, 18/12, administrador de contraseñas del navegador):
+ *  - Chrome tomaba el campo de usuario o teléfono como "usuario" y el campo
+ *    "Contraseña actual" como "contraseña", ofrecía guardarlos y después
+ *    rellenaba la clave solo (también en un equipo compartido). Ahora el campo
+ *    "Contraseña actual" lleva autoComplete="new-password" (el navegador no lo
+ *    rellena) y las marcas data-lpignore, data-1p-ignore y data-bwignore
+ *    (LastPass, 1Password y Bitwarden lo ignoran). Los campos de usuario,
+ *    correo y teléfono llevan autoComplete="off".
+ *  - Ningún sitio puede impedir del todo que un navegador OFREZCA guardar una
+ *    clave: eso lo decide cada persona en su navegador.
+ *
  * 4. UX ADAPTATIVA: Uso de Propiedades Lógicas de CSS (Logical Properties) para auto-espejado de interfaz.
  */
 
@@ -819,6 +830,10 @@ function ProfilePage() {
                 type="text"
                 autoCapitalize="none"
                 autoCorrect="off"
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
                 spellCheck={false}
                 maxLength={USUARIO_MAX}
                 aria-invalid={usernameExists}
@@ -866,6 +881,10 @@ function ProfilePage() {
           ) : (
             <input
               type={editingField === "email" ? "email" : "text"}
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
               className="w-full p-3 rounded-xl border border-jw-border bg-white outline-none focus:ring-2 focus:ring-jw-blue text-jw-navy"
               value={formValues.newValue}
               onChange={(e) =>
@@ -887,7 +906,10 @@ function ProfilePage() {
                 "profile_edit_clave_actual_ayuda",
                 "Para proteger su cuenta, confirme que es usted.",
               )}
-              autoComplete="current-password"
+              autoComplete="new-password"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
               value={formValues.currentPass}
               onChange={(e) =>
                 setFormValues({ ...formValues, currentPass: e.target.value })
