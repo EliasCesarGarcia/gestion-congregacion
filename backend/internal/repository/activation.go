@@ -4,6 +4,12 @@
  * DESCRIPCIÓN: Consultas de core_invitaciones (códigos de activación) y
  * core_accesos_bloqueos (bloqueos de acceso). Nunca se guarda el código, solo
  * su HMAC. Las filas no se borran: quedan como historial.
+ *
+ * CAMBIOS (2026-12-17): tipo nuevo "espera" (espera de 24 horas tras fallar los
+ * 3 intentos que quedan al desbloquear). Se cierra al desbloquear un encargado
+ * o sola, a las 24 horas (cerrarEsperasVencidas, que se ejecuta antes de leer
+ * los bloqueos). BloqueosAbiertos cuenta la espera como bloqueo automático y la
+ * activación por código también la levanta.
  */
 
 package repository
@@ -122,7 +128,8 @@ func (r *Repository) AnularInvitacion(codigoHash string) error {
 }
 
 // ConsumirInvitacion guarda usuario y contraseña, marca el código como usado,
-// cierra las sesiones y levanta el bloqueo por intentos, todo junto.
+// cierra las sesiones y levanta el bloqueo por intentos y la espera de 24 horas,
+// todo junto.
 func (r *Repository) ConsumirInvitacion(codigoHash, usuario, claveHash string) (int, error) {
 	ctx, cancel := r.ctxCorto()
 	defer cancel()
@@ -160,7 +167,7 @@ func (r *Repository) ConsumirInvitacion(codigoHash, usuario, claveHash string) (
 		}
 		return tx.Exec(`UPDATE core_accesos_bloqueos
 			SET desbloqueado_at = now(), detalles_desbloqueo = 'Acceso restablecido con un código'
-			WHERE persona_id = ?::integer AND tipo = 'intentos' AND desbloqueado_at IS NULL`, personaID).Error
+			WHERE persona_id = ?::integer AND tipo IN ('intentos', 'espera') AND desbloqueado_at IS NULL`, personaID).Error
 	})
 	return personaID, err
 }
@@ -196,8 +203,25 @@ func (r *Repository) VenceInvitacion(personaID int) (*time.Time, error) {
 	return &filas[0].Vence, nil
 }
 
+// cerrarEsperasVencidas cierra las esperas de 24 horas que ya cumplieron su
+// plazo y nadie desbloqueó. Queda "Hasta" = "Desde" + 24 horas. El plazo es el
+// mismo que bloqueoVentana (service/access_lock.go).
+func (r *Repository) cerrarEsperasVencidas(personaID int) error {
+	ctx, cancel := r.ctxCorto()
+	defer cancel()
+	return r.db.WithContext(ctx).Exec(`
+		UPDATE core_accesos_bloqueos
+		SET desbloqueado_at = bloqueado_at + interval '24 hours',
+		    detalles_desbloqueo = 'Venció a las 24 horas'
+		WHERE persona_id = ?::integer AND tipo = 'espera' AND desbloqueado_at IS NULL
+		  AND bloqueado_at <= now() - interval '24 hours'`, personaID).Error
+}
+
 // ListBloqueos: los últimos 20 bloqueos, los abiertos primero.
 func (r *Repository) ListBloqueos(personaID int) ([]models.BloqueoAcceso, error) {
+	if err := r.cerrarEsperasVencidas(personaID); err != nil {
+		return nil, err
+	}
 	ctx, cancel := r.ctxCorto()
 	defer cancel()
 	lista := []models.BloqueoAcceso{}
@@ -215,8 +239,12 @@ func (r *Repository) ListBloqueos(personaID int) ([]models.BloqueoAcceso, error)
 	return lista, err
 }
 
-// BloqueosAbiertos dice qué bloqueos tiene hoy la persona.
+// BloqueosAbiertos dice qué bloqueos tiene hoy la persona. La espera de 24
+// horas cuenta como bloqueo automático (intentos).
 func (r *Repository) BloqueosAbiertos(personaID int) (manual, intentos bool, err error) {
+	if err = r.cerrarEsperasVencidas(personaID); err != nil {
+		return false, false, err
+	}
 	ctx, cancel := r.ctxCorto()
 	defer cancel()
 	var tipos []string
@@ -225,13 +253,14 @@ func (r *Repository) BloqueosAbiertos(personaID int) (manual, intentos bool, err
 		WHERE persona_id = ?::integer AND desbloqueado_at IS NULL`, personaID).Scan(&tipos).Error
 	for _, t := range tipos {
 		manual = manual || t == "manual"
-		intentos = intentos || t == "intentos"
+		intentos = intentos || t == "intentos" || t == "espera"
 	}
 	return manual, intentos, err
 }
 
-// CrearBloqueo abre un bloqueo. El manual además cierra las sesiones y anula el
-// código pendiente. Devuelve false si ya había uno de ese tipo.
+// CrearBloqueo abre un bloqueo (manual, intentos o espera). El manual además
+// cierra las sesiones y anula el código pendiente. Devuelve false si ya había
+// uno abierto de ese tipo.
 func (r *Repository) CrearBloqueo(personaID int, tipo string, motivoID *int64, detalles, actorID string) (bool, error) {
 	ctx, cancel := r.ctxCorto()
 	defer cancel()

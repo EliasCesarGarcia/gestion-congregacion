@@ -9,6 +9,12 @@
  *  - Automático: a los 10 fallos en 24 horas. Responde igual que una clave
  *    equivocada (así no sirve para comprobar claves). No cierra sesiones.
  *  - Al desbloquear quedan 3 intentos; si fallan, 24 horas de espera.
+ *
+ * CAMBIOS (2026-12-17): la espera de 24 horas ahora también queda en el
+ * historial (core_accesos_bloqueos, tipo "espera"). Se abre al entrar en
+ * espera; la cierra un encargado al desbloquear (con su nombre y sus detalles)
+ * o se cierra sola a las 24 horas (ver repository/activation.go). La espera
+ * sigue controlándose con Redis; la fila es el registro.
  */
 
 package service
@@ -27,7 +33,7 @@ import (
 const (
 	bloqueoFallos  = 10
 	bloqueoGracia  = 3
-	bloqueoVentana = 24 * time.Hour
+	bloqueoVentana = 24 * time.Hour // si cambia, cambiarlo también en cerrarEsperasVencidas (repository/activation.go)
 )
 
 func claveEspera(id int) string { return "lg:24h:" + strconv.Itoa(id) }
@@ -59,6 +65,10 @@ func (s *Service) registrarFalloDeCuenta(personaID int) {
 		if err == nil && n >= bloqueoGracia {
 			s.rdb.Set(ctx, claveEspera(personaID), 1, bloqueoVentana)
 			s.rdb.Del(ctx, claveGracia(personaID))
+			// Registro en el historial. Si falla, la espera igual rige (Redis).
+			if _, errBloqueo := s.repo.CrearBloqueo(personaID, "espera", nil, "", ""); errBloqueo != nil {
+				log.Printf("❌ no se pudo registrar la espera de la cuenta %d: %v", personaID, errBloqueo)
+			}
 			log.Printf("🚫 ACCESO: persona %d en espera de 24 horas", personaID)
 		}
 		return
@@ -130,7 +140,8 @@ func (s *Service) BloquearAcceso(a *models.Actor, esSuper bool, personaID int, m
 	return nil
 }
 
-// DesbloquearAcceso levanta todos los bloqueos de la persona.
+// DesbloquearAcceso levanta todos los bloqueos de la persona (también la
+// espera de 24 horas: CerrarBloqueos cierra la fila abierta de cada tipo).
 func (s *Service) DesbloquearAcceso(a *models.Actor, esSuper bool, personaID int, detalles string) error {
 	_, sinPermiso, err := s.accesoObjetivo(a, esSuper, personaID, false)
 	if err != nil {
