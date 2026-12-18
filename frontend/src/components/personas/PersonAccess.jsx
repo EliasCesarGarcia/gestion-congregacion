@@ -5,6 +5,10 @@
  * cuenta, código de activación, bloqueo y desbloqueo. El backend decide quién
  * puede gestionar (puede_gestionar). El código se ve una sola vez.
  *
+ * CAMBIOS (2026-12-18): se sacó el aviso amarillo "En espera de 24 horas...":
+ * repetía la etiqueta "Bloqueada" y la tarjeta de la espera (AccessBlock).
+ * `bloqueada` sigue contando espera_24h, así que Desbloquear no cambia.
+ *
  * Props: persona (la ficha), sufijo (?volver=... para no perder el origen)
  */
 
@@ -151,9 +155,6 @@ function PersonAccess({ persona, sufijo = "" }) {
             <p className="text-sm">
               <strong>{t("acc_pendiente", "Código pendiente, vence")}:</strong> {fechaHora(estado.invitacion_vence)}
             </p>
-          )}
-          {estado.espera_24h && (
-            <Aviso tono="aviso">{t("acc_espera", "En espera de 24 horas por intentos fallidos.")}</Aviso>
           )}
           {bloqueos.map((b) => (
             <AccessBlock key={`${b.tipo}-${b.bloqueado_at}`} bloqueo={b} />
