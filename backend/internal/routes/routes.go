@@ -14,6 +14,9 @@
  *
  * CAMBIOS (2026-12-09, S4a): el login es solo POST y usa LoginSeguroHandler
  * (handlers/login.go).
+ *
+ * CAMBIOS (2026-12-18): GET /health, pública, responde 200 sin tocar la base ni
+ * Redis. Sirve para el ping externo que evita que Render (plan gratis) se duerma.
  */
 
 package routes
@@ -50,6 +53,14 @@ func RegisterRoutes(mux *http.ServeMux, svc *service.Service) {
 	mux.Handle("GET /ws", protegida(handlers.WebSocketHandler()))
 
 	// --- RUTAS PÚBLICAS ---
+	// Salud del servicio (2026-12-18): no usa sesión, base de datos ni Redis y no
+	// devuelve datos. También responde a HEAD (Go lo permite en las rutas GET).
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
 	mux.HandleFunc("GET /api/publicaciones", handlers.GetPublicaciones(svc))
 	mux.HandleFunc("POST /api/login-final", handlers.LoginSeguroHandler(svc))
 
