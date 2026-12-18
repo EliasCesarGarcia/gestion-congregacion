@@ -4,6 +4,23 @@
  * DESCRIPCIÓN: Pantalla de acceso al sistema (usuario y contraseña) con
  * CAPTCHA (Turnstile) y acceso a la activación de cuenta por código.
  *
+ * CAMBIOS (18/12, servicio dormido):
+ *  - En el plan gratis de Render el servidor se duerme sin uso. Al despertar,
+ *    la infraestructura puede responder 502, 503 o 504 con el cuerpo VACÍO
+ *    (el pedido nunca llega al backend). Antes eso se mostraba como "Servicio
+ *    en protección temporal", que despistaba.
+ *  - Ahora, si la respuesta es 502/503/504 SIN { error } en el cuerpo, se
+ *    entiende que el servicio está iniciando: se muestra un aviso claro y se
+ *    reintenta solo hasta 3 veces, cada 15 segundos. No suma intentos fallidos
+ *    porque el pedido no llegó al backend.
+ *  - Un 503 CON { error } (lo manda el backend: base o Redis caídos) no se
+ *    reintenta solo: muestra el mensaje de servicio no disponible.
+ *  - El CAPTCHA se reinicia solo al terminar todo el proceso, no entre
+ *    reintentos (el pedido no llegó al backend, así que el token sigue vivo).
+ *  - Claves nuevas de t(): login_err_iniciando, login_err_reintentando,
+ *    login_err_no_disponible (no se reutiliza login_err_proteccion para que no
+ *    la pise una traducción guardada). Al archivo en inglés le faltan.
+ *
  * CAMBIOS (seguridad, 15/12):
  *  - Se quitaron las pantallas de recuperación de usuario y de contraseña
  *    (identificación, PIN, clave nueva y éxito). Llamaban a rutas que ahora
@@ -47,6 +64,23 @@ const INPUTS_VACIOS = {
   password: "",
 };
 
+// Servicio dormido: cuántas veces se reintenta solo y cada cuánto.
+const REINTENTOS_SERVICIO = 3;
+const ESPERA_REINTENTO_MS = 15000;
+
+const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+/**
+ * esServicioIniciando: la infraestructura (Render o Vercel) respondió 502, 503
+ * o 504 sin cuerpo { error }. El pedido no llegó al backend: el servicio se
+ * está despertando. Un 503 que trae { error } lo manda el backend: no cuenta.
+ */
+const esServicioIniciando = (err) => {
+  const status = err.response?.status;
+  if (status !== 502 && status !== 503 && status !== 504) return false;
+  return !err.response?.data?.error;
+};
+
 function LoginPage() {
   const { t } = useTranslation();
 
@@ -56,7 +90,17 @@ function LoginPage() {
   // --- 2. ESTADOS ---
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [infoMsg, setInfoMsg] = useState("");
   const [inputs, setInputs] = useState(INPUTS_VACIOS);
+
+  // Para no tocar el estado si la persona sale de la pantalla en un reintento
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
 
   // Ventana del login: se sacude cuando aparece un error
   const tarjetaRef = useRef(null);
@@ -200,10 +244,18 @@ function LoginPage() {
         "No se pudo completar el ingreso. Reintente o consulte con los encargados.",
       );
     }
+    // Servicio dormido que no despertó después de los reintentos automáticos
+    if (esServicioIniciando(err)) {
+      return t(
+        "login_err_iniciando",
+        "El servicio está iniciando y todavía no responde. Espere un minuto y vuelva a intentar.",
+      );
+    }
+    // 503 que manda el backend (base de datos o Redis sin respuesta)
     if (status === 503) {
       return t(
-        "login_err_proteccion",
-        "Servicio en protección temporal. Reintente en 30 segundos.",
+        "login_err_no_disponible",
+        "El servicio no está disponible en este momento. Reintente en unos instantes.",
       );
     }
     return t("login_err_conexion", "No se pudo conectar con el servidor.");
@@ -212,35 +264,60 @@ function LoginPage() {
   // --- 4. ACCIONES ---
 
   /**
-   * handleLoginDirect: entrada con usuario y contraseña.
+   * handleLoginDirect: entrada con usuario y contraseña. Si el servicio está
+   * iniciando (ver esServicioIniciando) reintenta solo, avisando a la persona.
    */
   const handleLoginDirect = async () => {
     setLoading(true);
     setErrorMsg("");
+    setInfoMsg("");
     try {
-      const res = await axios.post("/api/login-final", {
-        username: inputs.username,
-        password: inputs.password,
-        turnstile_token: turnstileToken, // Se envía si existe
-      });
-
-      login(res.data);
-    } catch (err) {
-      console.error(
-        "Login falló:",
-        err.response?.status,
-        err.response?.data?.error || err.message,
-      );
-      setErrorMsg(mensajeDeError(err));
-    } finally {
-      // El token del captcha es de un solo uso: lo reiniciamos siempre
-      setTurnstileToken("");
-      try {
-        window.turnstile?.reset();
-      } catch {
-        // Si no hay widget activo, no pasa nada
+      for (let intento = 0; ; intento++) {
+        try {
+          const res = await axios.post("/api/login-final", {
+            username: inputs.username,
+            password: inputs.password,
+            turnstile_token: turnstileToken, // Se envía si existe
+          });
+          login(res.data);
+          return;
+        } catch (err) {
+          if (esServicioIniciando(err) && intento < REINTENTOS_SERVICIO) {
+            if (montado.current) {
+              setInfoMsg(
+                t(
+                  "login_err_reintentando",
+                  "El servicio está iniciando. Reintentando automáticamente, espere unos segundos…",
+                ),
+              );
+            }
+            await esperar(ESPERA_REINTENTO_MS);
+            if (!montado.current) return;
+            continue;
+          }
+          console.error(
+            "Login falló:",
+            err.response?.status,
+            err.response?.data?.error || err.message,
+          );
+          if (montado.current) {
+            setInfoMsg("");
+            setErrorMsg(mensajeDeError(err));
+          }
+          return;
+        }
       }
-      setLoading(false);
+    } finally {
+      if (montado.current) {
+        // El token del captcha es de un solo uso: lo reiniciamos al terminar
+        setTurnstileToken("");
+        try {
+          window.turnstile?.reset();
+        } catch {
+          // Si no hay widget activo, no pasa nada
+        }
+        setLoading(false);
+      }
     }
   };
 
@@ -303,6 +380,7 @@ function LoginPage() {
               />
 
               {errorMsg && <Aviso tono="error">{errorMsg}</Aviso>}
+              {infoMsg && !errorMsg && <Aviso tono="aviso">{infoMsg}</Aviso>}
 
               {/* WIDGET DE CAPTCHA (Turnstile) */}
               <div className="cf-turnstile"></div>
