@@ -4,6 +4,11 @@
  * DESCRIPCIÓN: Capa de lógica de negocio. Orquesta la comunicación entre el
  * repositorio y servicios externos (Bcrypt, Resend, JWT).
  *
+ * CAMBIOS (2026-12-19):
+ *  - El teléfono de Mi Perfil usa el mismo formato que la ficha de la persona
+ *    ("+54 11 2345-6789"): UpdateProfile valida con contactoPersona. Ya no se
+ *    aceptan teléfonos de solo números sin el código de país.
+ *
  * CAMBIOS (seguridad, 16/12):
  *  - Cambiar usuario, correo o teléfono exige la contraseña actual, con el
  *    mismo contador de fallos que el cambio de contraseña (5 en 15 minutos).
@@ -499,8 +504,6 @@ var camposPerfil = map[string]string{
 	"contacto": "contacto",
 }
 
-var contactoRe = regexp.MustCompile(`^[0-9]{8,20}$`)
-
 // UpdateProfile cambia un dato de la persona del token. Orden: formato del
 // valor, contraseña actual y recién después si el usuario está en uso (así
 // sin la contraseña no se puede averiguar qué usuarios existen).
@@ -533,9 +536,13 @@ func (s *Service) UpdateProfile(personaID, campo, valor, claveActual string) err
 		}
 		valor = strings.ToLower(valor)
 	case "contacto":
-		if !contactoRe.MatchString(valor) {
+		// Mismo criterio que la ficha de la persona (contactoPersona, en
+		// personas_escritura.go): "+código de país número", 7 a 15 dígitos.
+		v, err := contactoPersona(valor)
+		if err != nil || v == "" {
 			return ErrValorInvalido
 		}
+		valor = v
 	}
 
 	if err := s.verificarClaveActual(personaID, claveActual); err != nil {

@@ -9,6 +9,12 @@
  * 2. SEO 2026: Metadatos dinámicos mediante React Helmet y optimización de LCP con WebP.
  * 3. SEGURIDAD: Validación de integridad de archivos en el cliente y cambio de contraseña con la contraseña actual.
  *
+ * CAMBIOS (2026-12-19):
+ *  - El teléfono se edita con país y número (CampoTelefono) y se guarda como
+ *    "+54 11 2345-6789", igual que en la ficha de la persona. Un teléfono viejo
+ *    de solo números se abre con Argentina por defecto. Se valida con
+ *    lib/validaciones.js; el backend vuelve a comprobarlo y es quien decide.
+ *
  * CAMBIOS (seguridad, 15/12):
  *  - Se quitó el paso del PIN por correo (/api/request-pin y /api/verify-pin
  *    están cerradas con 503, así que ningún dato se podía editar). El backend
@@ -44,7 +50,7 @@
  * 4. UX ADAPTATIVA: Uso de Propiedades Lógicas de CSS (Logical Properties) para auto-espejado de interfaz.
  */
 
-import React, { useContext, useState, useRef, useEffect } from "react";
+import React, { useContext, useState, useRef, useEffect, useMemo } from "react";
 import { AppContext } from "../context/AppContext";
 import { useTranslation } from "react-i18next"; // i18n
 import { Helmet } from "react-helmet-async"; // Motor de SEO para controlar títulos y etiquetas
@@ -93,7 +99,13 @@ import Boton from "../components/ui/Boton";
 import TituloSeccion from "../components/ui/TituloSeccion";
 import Aviso from "../components/ui/Aviso";
 import GrupoBotones from "../components/ui/GrupoBotones";
-import { CampoClave } from "../components/ui/Campo";
+import { CampoClave, CampoTelefono } from "../components/ui/Campo";
+import {
+  armarContacto,
+  dividirContacto,
+  listarPaises,
+  validarTelefono,
+} from "../lib/validaciones";
 
 // ==========================================================
 // --- COMPONENTES AUXILIARES (PIEZAS PEQUEÑAS DE LA WEB) ---
@@ -279,11 +291,18 @@ function ProfilePage() {
     confirmPass: "",
     adminNote: "",
     descripcionLarga: "",
+    contactoPais: "AR",
+    contactoNumero: "",
   });
+  const [errorTelefono, setErrorTelefono] = useState(""); // error del campo teléfono
   const [usernameExists, setUsernameExists] = useState(false); // el servidor dijo que ya está en uso (409)
   const [showAdminBroadcast, setShowAdminBroadcast] = useState(false);
   const [avatarGender, setAvatarGender] = useState(null);
   const [showGallery, setShowGallery] = useState(true);
+
+  // Países con su código (+NN), en el idioma de la pantalla.
+  const idiomaPantalla = (i18n.language || "es").split("-")[0];
+  const paises = useMemo(() => listarPaises(idiomaPantalla), [idiomaPantalla]);
 
   // --- BLOQUE 3: FUNCIONES DE CARGA Y SEGURIDAD ---
 
@@ -324,13 +343,16 @@ function ProfilePage() {
     // Sin PIN por correo: se abre directo el formulario.
     setVerificationStep(4);
     setUsernameExists(false);
+    setErrorTelefono("");
     let initialVal = "";
-    if (field === "contacto")
-      initialVal = (user.contacto || "").replace(/\D/g, "");
+    let tel = { pais: "AR", numero: "" };
+    if (field === "contacto") tel = dividirContacto(user.contacto, "AR");
     if (field === "email") initialVal = user.email || "";
     setFormValues({
       ...formValues,
       newValue: initialVal,
+      contactoPais: tel.pais,
+      contactoNumero: tel.numero,
       currentPass: "",
       confirmPass: "",
     });
@@ -481,7 +503,7 @@ function ProfilePage() {
       if (editingField === "contacto") {
         return t(
           "profile_error_contacto",
-          "El teléfono debe tener solo números, entre 8 y 20 dígitos.",
+          "El teléfono no es válido. Elija el país y escriba el número con código de área, por ejemplo 11 2345-6789.",
         );
       }
     }
@@ -562,7 +584,11 @@ function ProfilePage() {
       // Se envía y se guarda igual que lo deja el backend (usuario y correo en minúsculas)
       let cleanValue = formValues.newValue;
       if (editingField === "contacto") {
-        cleanValue = cleanValue.replace(/\D/g, "");
+        // Se guarda igual que en la ficha: "+54 11 2345-6789"
+        cleanValue = armarContacto(
+          formValues.contactoPais,
+          formValues.contactoNumero,
+        );
       }
       if (editingField === "username" || editingField === "email") {
         cleanValue = cleanValue.trim().toLowerCase();
@@ -668,7 +694,37 @@ function ProfilePage() {
         return;
       }
     }
+    if (editingField === "contacto") {
+      const errorTel = !formValues.contactoNumero.trim()
+        ? t("profile_error_contacto_vacio", "Escriba el número de teléfono.")
+        : validarTelefono(
+            formValues.contactoPais,
+            formValues.contactoNumero,
+            t,
+          );
+      if (errorTel) {
+        setErrorTelefono(errorTel);
+        mostrarError(errorTel);
+        return;
+      }
+    }
     processUpdate();
+  };
+
+  // Número de contacto: si se pega uno internacional ("+54 11 ..."), el país
+  // se detecta solo y el número queda sin el código.
+  const alCambiarNumeroTelefono = (texto) => {
+    setErrorTelefono("");
+    if (texto.trimStart().startsWith("+")) {
+      const { pais, numero } = dividirContacto(texto, formValues.contactoPais);
+      setFormValues({
+        ...formValues,
+        contactoPais: pais,
+        contactoNumero: numero,
+      });
+    } else {
+      setFormValues({ ...formValues, contactoNumero: texto });
+    }
   };
 
   const handlePublicarUpdate = async () => {
@@ -878,6 +934,39 @@ function ProfilePage() {
                 </Aviso>
               )}
             </div>
+          ) : editingField === "contacto" ? (
+            <CampoTelefono
+              id="perfil-telefono"
+              label={t("profile_phone_label", "Teléfono")}
+              labelPais={t("profile_phone_pais", "País del teléfono")}
+              pais={formValues.contactoPais}
+              numero={formValues.contactoNumero}
+              paises={paises}
+              error={errorTelefono}
+              onPais={(p) => {
+                setErrorTelefono("");
+                setFormValues({ ...formValues, contactoPais: p });
+              }}
+              onNumero={alCambiarNumeroTelefono}
+              onBlur={() =>
+                setErrorTelefono(
+                  validarTelefono(
+                    formValues.contactoPais,
+                    formValues.contactoNumero,
+                    t,
+                  ),
+                )
+              }
+              maxLength={30}
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-bwignore="true"
+              placeholder={t("profile_phone_ph", "Ej.: 11 2345-6789")}
+              ayuda={t(
+                "profile_phone_ayuda",
+                "Elija el país y escriba el número con código de área. Ej.: 11 2345-6789.",
+              )}
+            />
           ) : (
             <input
               type={editingField === "email" ? "email" : "text"}
@@ -890,10 +979,7 @@ function ProfilePage() {
               onChange={(e) =>
                 setFormValues({
                   ...formValues,
-                  newValue:
-                    editingField === "contacto"
-                      ? e.target.value.replace(/\D/g, "")
-                      : e.target.value,
+                  newValue: e.target.value,
                 })
               }
             />
